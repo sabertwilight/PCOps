@@ -19,6 +19,7 @@
   roles:
     # System Tools
     - role: fcitx5-rime-ice
+      when: install_fcitx5_rime_ice | default(true)
       tags: [dev, app]
 
     - role: voice-input

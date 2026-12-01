@@ -135,14 +135,8 @@
     state: started
   tags: [voice]
 
-- name: Ensure fcitx5 autostart in Hyprland
-  lineinfile:
-    path: "{{ ansible_user_dir }}/.config/hypr/autostart"
-    line: "exec-once = fcitx5 -d"
-    state: present
-    create: true
-  tags: [voice, fcitx]
-
+# fcitx5 自启动由 fcitx5-rime-ice role 统一管理（~/.config/hypr/UserConfigs/Startup_Apps.conf），
+# 此处不再重复写 ~/.config/hypr/autostart（hyprland.conf 不 source 该文件）
 - name: Check whether fcitx5 is running
   command: pgrep -x fcitx5
   register: voice_input_fcitx5_running
