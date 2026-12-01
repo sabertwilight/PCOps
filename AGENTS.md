@@ -76,6 +76,7 @@ cd roles/<role_name> && molecule test
 ### Docs（`docs/`）
 
 - `Agent语音输入与输出端解决方案.md` — **语音输入已部署定型**（fcitx5-vinput + 豆包语音官方 ASR），含 Resource ID、鉴权改造、费用与排障；改语音相关 role 前必读
+- `ubuntu输入法架构与rime维护.md` — 输入法框架/协议/Rime 引擎架构 + 备选词精确性手段与词库升级（`--tags ime-update`）维护手册；改 fcitx5 相关 role 前可读
 - `design.md` / `data-disk.md` / `linux-desktop-essentials.md` — 其他设计笔记
 
 ## Important Notes
