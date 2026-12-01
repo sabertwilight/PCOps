@@ -1,9 +1,24 @@
 ---
 # fcitx5-rime-ice defaults
-fcitx5_rime_ice_install: true
 fcitx5_packages:
   - fcitx5
   - fcitx5-rime
   - fcitx5-configtool
-plum_install_url: "https://raw.githubusercontent.com/rime/plum/master/rime-install"
+  - git   # plum(东风破) clone 与 rime-install 依赖
+  - curl  # plum/rime-cli 下载配方与模型依赖
+
+# rime-ice 方案配方（plum 包描述符）
 rime_ice_recipe: "iDvel/rime-ice:others/recipes/full"
+
+# plum 固定在 2.0 之前最后一个 1.x commit（2026-05-08）：
+# 1.x 为纯 git 流程，境内网络可用代理克隆；2.0 起需从 github releases 拉 rime-cli 二进制，
+# release-assets 直连被墙、代理不稳。升级 plum 前先确认网络可达。
+plum_version: "b1be1969f9"
+
+# 八股文语言模型：依赖 librime-plugin-octagram（Ubuntu 24.04 仓库自带，fcitx5-rime 依赖未硬性包含时需手动装）
+# compact 版 40MB 加载快；全量 zh-hans-t-essay-bgw 为 206MB，按需 -e rime_grammar_model=zh-hans-t-essay-bgw 覆盖
+# github release-assets 直连被墙、代理不稳，镜像优先
+rime_grammar_release: "20260712"
+rime_grammar_model: "zh-hans-t-essay-bgw-compact"
+rime_grammar_url: "https://ghfast.top/https://github.com/lotem/rime-octagram-data/releases/download/{{ rime_grammar_release }}/{{ rime_grammar_model }}.gram"
+rime_grammar_fallback_url: "https://github.com/lotem/rime-octagram-data/releases/download/{{ rime_grammar_release }}/{{ rime_grammar_model }}.gram"

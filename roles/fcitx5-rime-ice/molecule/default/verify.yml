@@ -2,27 +2,28 @@
 - name: Verify
   hosts: all
   gather_facts: true
+  vars:
+    rime_data_dir: "{{ ansible_env.HOME }}/.local/share/fcitx5/rime"
+    rime_gram_file: zh-hans-t-essay-bgw-compact.gram
   tasks:
-    # 1. Package verification
     - name: Check fcitx5-rime package installed
-      ansible.builtin.shell: dpkg -l | grep fcitx5-rime
+      ansible.builtin.command: dpkg-query -W -f='${Status}' fcitx5-rime
       register: fcitx5_rime_pkg
-      failed_when: false
       changed_when: false
+      failed_when: false
 
     - name: Assert fcitx5-rime is installed
       ansible.builtin.assert:
         that:
-          - fcitx5_rime_pkg.stdout | length > 0
-        fail_msg: "fcitx5-rime package not found"
+          - "'install ok installed' in fcitx5_rime_pkg.stdout"
+        fail_msg: "fcitx5-rime package not installed"
         success_msg: "fcitx5-rime package installed"
 
-    # 2. Binary verification
     - name: Check fcitx5 binary exists
       ansible.builtin.command: which fcitx5
       register: fcitx5_which
-      failed_when: false
       changed_when: false
+      failed_when: false
 
     - name: Assert fcitx5 binary exists
       ansible.builtin.assert:
@@ -31,70 +32,55 @@
         fail_msg: "fcitx5 binary not found"
         success_msg: "fcitx5 binary exists"
 
-    # 3. Directory verification
-    - name: Check Rime config directory exists
+    - name: Stat rime deployment files
       ansible.builtin.stat:
-        path: "{{ ansible_env.HOME }}/.config/fcitx5/rime"
-      register: rime_config_dir
-
-    - name: Assert Rime config directory exists
-      ansible.builtin.assert:
-        that:
-          - rime_config_dir.stat.exists
-          - rime_config_dir.stat.isdir
-        fail_msg: "Rime config directory not found"
-        success_msg: "Rime config directory exists"
-
-    # 4. Environment variables verification
-    - name: Check XMODIFIERS in .profile
-      ansible.builtin.shell: grep -q "XMODIFIERS=@im=fcitx" {{ ansible_env.HOME }}/.profile
-      register: xmodifiers_check
-      failed_when: false
+        path: "{{ rime_data_dir }}/{{ item }}"
+      loop:
+        - "rime_ice.schema.yaml"
+        - "rime_ice.custom.yaml"
+        - "{{ rime_gram_file }}"
+        - "plum/rime-install"
+      register: rime_files
       changed_when: false
 
-    - name: Assert XMODIFIERS configured
+    - name: Assert rime deployment files exist
       ansible.builtin.assert:
         that:
-          - xmodifiers_check.rc == 0
-        fail_msg: "XMODIFIERS not found in .profile"
-        success_msg: "XMODIFIERS configured in .profile"
+          - item.stat.exists
+        fail_msg: "{{ item.item }} missing in {{ rime_data_dir }}"
+        success_msg: "{{ item.item }} present"
+      loop: "{{ rime_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
-    - name: Check GTK_IM_MODULE in .profile
-      ansible.builtin.shell: grep -q "GTK_IM_MODULE=fcitx" {{ ansible_env.HOME }}/.profile
-      register: gtk_im_check
-      failed_when: false
+    - name: Assert grammar model wired in custom yaml
+      ansible.builtin.command:
+        cmd: grep -q -- "{{ item }}" "{{ rime_data_dir }}/rime_ice.custom.yaml"
+      loop:
+        - "language: zh-hans-t-essay-bgw-compact"
+        - "translator/contextual_suggestions: true"
       changed_when: false
 
-    - name: Assert GTK_IM_MODULE configured
-      ansible.builtin.assert:
-        that:
-          - gtk_im_check.rc == 0
-        fail_msg: "GTK_IM_MODULE not found in .profile"
-        success_msg: "GTK_IM_MODULE configured in .profile"
-
-    - name: Check QT_IM_MODULE in .profile
-      ansible.builtin.shell: grep -q "QT_IM_MODULE=fcitx" {{ ansible_env.HOME }}/.profile
-      register: qt_im_check
-      failed_when: false
+    # 无头部署验证：schema 编译 + custom patch 合并必须成功（配置错误会在这里暴露）
+    - name: Headless rime deploy validates schema and patches
+      ansible.builtin.command: rime_deployer --build "{{ rime_data_dir }}"
       changed_when: false
 
-    - name: Assert QT_IM_MODULE configured
-      ansible.builtin.assert:
-        that:
-          - qt_im_check.rc == 0
-        fail_msg: "QT_IM_MODULE not found in .profile"
-        success_msg: "QT_IM_MODULE configured in .profile"
-
-    # 5. Hyprland autostart verification
-    - name: Check Hyprland autostart for fcitx5
-      ansible.builtin.shell: grep -q "fcitx5" {{ ansible_env.HOME }}/.config/hypr/autostart
-      register: autostart_check
-      failed_when: false
+    - name: Check dots layout (env/autostart only apply on Hyprland machines)
+      ansible.builtin.stat:
+        path: "{{ ansible_env.HOME }}/.config/hypr/UserConfigs"
+      register: hyprland_dots
       changed_when: false
 
-    - name: Assert fcitx5 autostart configured
-      ansible.builtin.assert:
-        that:
-          - autostart_check.rc == 0
-        fail_msg: "fcitx5 not found in Hyprland autostart"
-        success_msg: "fcitx5 autostart configured"
+    - name: Verify session env and autostart (dots machines only)
+      when: hyprland_dots.stat.exists
+      block:
+        - name: Check XMODIFIERS in ENVariables.conf
+          ansible.builtin.command:
+            cmd: grep -q "env = XMODIFIERS,@im=fcitx" "{{ ansible_env.HOME }}/.config/hypr/UserConfigs/ENVariables.conf"
+          changed_when: false
+
+        - name: Check fcitx5 autostart in Startup_Apps.conf
+          ansible.builtin.command:
+            cmd: grep -q "exec-once = fcitx5 -d" "{{ ansible_env.HOME }}/.config/hypr/UserConfigs/Startup_Apps.conf"
+          changed_when: false

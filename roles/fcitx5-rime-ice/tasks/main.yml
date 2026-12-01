@@ -1,69 +1,121 @@
 ---
 # fcitx5-rime-ice tasks
-# 安装 fcitx5 + rime-ice 雾凇拼音
+# 安装 fcitx5 + rime-ice 雾凇拼音 + 八股文语言模型（librime-plugin-octagram）
+# 会话环境变量与自启动按 JaKooLit dots 实际布局管理（~/.config/hypr/UserConfigs/），
+# 不再写 ~/.profile（zsh 不读）与 ~/.config/hypr/autostart（hyprland.conf 不 source）。
 
 - name: Install fcitx5 packages
   apt:
     name: "{{ fcitx5_packages }}"
     state: present
   become: true
-  tags: [fcitx, rime]
+  tags: [fcitx, rime, ime-update]
 
-- name: Create Rime config directory
-  file:
-    path: "{{ target_user_home }}/.config/fcitx5/rime"
-    state: directory
-    mode: '0755'
-  tags: [fcitx, rime]
-
-- name: Install plum (东风破) via git clone
+- name: Install plum (东风破, pinned 1.x) via git clone
   git:
     repo: https://github.com/rime/plum.git
     dest: "{{ target_user_home }}/.local/share/fcitx5/rime/plum"
+    version: "{{ plum_version }}"
     depth: 1
-  environment: "{{ proxy_env }}"
-  tags: [fcitx, rime]
-  ignore_errors: true
-  register: plum_install_result
+  environment: "{{ proxy_env | default({}) }}"
+  tags: [fcitx, rime, ime-update]
 
-- name: Deploy rime-ice via plum
-  shell: |
-    export HTTP_PROXY="{{ proxy_env.HTTP_PROXY | default(lookup('env', 'HTTP_PROXY'), true) }}"
-    export HTTPS_PROXY="{{ proxy_env.HTTPS_PROXY | default(lookup('env', 'HTTPS_PROXY'), true) }}"
-    export http_proxy="{{ proxy_env.http_proxy | default(lookup('env', 'http_proxy'), true) }}"
-    export https_proxy="{{ proxy_env.https_proxy | default(lookup('env', 'https_proxy'), true) }}"
-    git config --global http.proxy "$HTTP_PROXY"
-    git config --global https.proxy "$HTTPS_PROXY"
-    cd "{{ target_user_home }}/.local/share/fcitx5/rime/plum"
-    rime_frontend=fcitx5-rime bash rime-install {{ rime_ice_recipe }}
-  args:
+- name: Deploy rime-ice recipe via plum
+  shell:
+    cmd: rime_frontend=fcitx5-rime bash rime-install {{ rime_ice_recipe }}
+    chdir: "{{ target_user_home }}/.local/share/fcitx5/rime/plum"
     creates: "{{ target_user_home }}/.local/share/fcitx5/rime/rime_ice.schema.yaml"
-  changed_when: false
+  environment: "{{ proxy_env | default({}) }}"
+  # plum 内部 git 走环境变量代理；禁止 git config --global（会污染用户全部仓库）
   tags: [fcitx, rime]
-  when: plum_install_result is succeeded
 
-- name: Configure environment variables in .profile
+- name: Download octagram grammar model (八股文, ghfast 镜像优先)
+  get_url:
+    url: "{{ rime_grammar_url }}"
+    dest: "{{ target_user_home }}/.local/share/fcitx5/rime/{{ rime_grammar_model }}.gram"
+    mode: '0644'
+    timeout: 300
+  environment: "{{ proxy_env | default({}) }}"
+  register: rime_gram_primary
+  ignore_errors: true
+  tags: [fcitx, rime, ime-update]
+
+- name: Download octagram grammar model (github 回落)
+  get_url:
+    url: "{{ rime_grammar_fallback_url }}"
+    dest: "{{ target_user_home }}/.local/share/fcitx5/rime/{{ rime_grammar_model }}.gram"
+    mode: '0644'
+    timeout: 300
+  environment: "{{ proxy_env | default({}) }}"
+  when: rime_gram_primary is failed
+  tags: [fcitx, rime, ime-update]
+
+- name: Ensure rime_ice.custom.yaml exists with patch header
   lineinfile:
-    path: "{{ target_user_home }}/.profile"
-    line: "{{ item }}"
-    state: present
-  loop:
-    - "export XMODIFIERS=@im=fcitx"
-    - "export GTK_IM_MODULE=fcitx"
-    - "export QT_IM_MODULE=fcitx"
-  tags: [fcitx, rime]
-
-- name: Ensure Hyprland config directory exists
-  file:
-    path: "{{ target_user_home }}/.config/hypr"
-    state: directory
-    mode: '0755'
-  tags: [fcitx, rime]
-
-- name: Add fcitx5 to Hyprland autostart
-  lineinfile:
-    path: "{{ target_user_home }}/.config/hypr/autostart"
-    line: "exec-once = fcitx5 -d"
+    path: "{{ target_user_home }}/.local/share/fcitx5/rime/rime_ice.custom.yaml"
+    line: "patch:"
     state: present
     create: true
   tags: [fcitx, rime]
+
+- name: Enable grammar model in rime_ice.custom.yaml
+  blockinfile:
+    path: "{{ target_user_home }}/.local/share/fcitx5/rime/rime_ice.custom.yaml"
+    marker: "# {mark} PCOps 八股文语言模型管理块"
+    insertafter: '^patch:'
+    block: |
+      grammar:
+        language: {{ rime_grammar_model }}
+      translator/contextual_suggestions: true
+      translator/max_homophones: 7
+      translator/max_homographs: 7
+  tags: [fcitx, rime]
+
+- name: Check JaKooLit dots layout
+  stat:
+    path: "{{ target_user_home }}/.config/hypr/UserConfigs"
+  register: hyprland_dots
+  tags: [fcitx, rime]
+
+- name: Add fcitx5 env vars to Hyprland ENVariables.conf
+  blockinfile:
+    path: "{{ target_user_home }}/.config/hypr/UserConfigs/ENVariables.conf"
+    marker: "# {mark} PCOps fcitx5 输入法环境变量"
+    block: |
+      # Wayland 原生应用走 text-input-v3 -> input-method-v2，无需 IM module 变量
+      # XWayland 应用靠 XMODIFIERS 走 XIM；GTK/QT_IM_MODULE 由 Startup_Apps.conf 按应用传入
+      env = XMODIFIERS,@im=fcitx
+    create: true
+  when: hyprland_dots.stat.exists
+  tags: [fcitx, rime]
+
+- name: Ensure fcitx5 autostart in Hyprland Startup_Apps.conf
+  lineinfile:
+    path: "{{ target_user_home }}/.config/hypr/UserConfigs/Startup_Apps.conf"
+    regexp: '^exec-once\s*=\s*fcitx5(\s+-d)?\s*&?\s*$'
+    line: "exec-once = fcitx5 -d"
+    state: present
+    create: true
+  when: hyprland_dots.stat.exists
+  tags: [fcitx, rime]
+
+# 词库/方案升级入口：ansible-playbook playbooks/app.yml -K --tags ime-update
+- name: Update rime-ice recipe via plum
+  shell:
+    cmd: rime_frontend=fcitx5-rime bash rime-install {{ rime_ice_recipe }}
+    chdir: "{{ target_user_home }}/.local/share/fcitx5/rime/plum"
+  environment: "{{ proxy_env | default({}) }}"
+  changed_when: true
+  tags: [ime-update, never]
+
+- name: Check whether fcitx5 is running
+  command: pgrep -x fcitx5
+  register: rime_update_fcitx5_running
+  changed_when: false
+  failed_when: false
+  tags: [ime-update, never]
+
+- name: Reload fcitx5 to redeploy rime
+  command: fcitx5 -r
+  when: rime_update_fcitx5_running.rc == 0
+  tags: [ime-update, never]
