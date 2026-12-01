@@ -90,10 +90,11 @@ flowchart LR
 ### 词库升级
 
 ```bash
-ansible-playbook playbooks/app.yml -K --tags ime-update
+ansible-playbook playbooks/ime-update.yml -K          # 专属入口（不依赖标签过滤，推荐）
+ansible-playbook playbooks/app.yml -K --tags ime-update   # 等价路径
 ```
 
-流程：确认包齐 → 克隆固定版 plum → 重跑配方拉最新词库 → `rime_deployer --build` 无头重建 → 重载 fcitx5。建议每季度跑一次。
+流程：确认包齐 → 克隆固定版 plum → 重跑配方拉最新词库 → 重载 fcitx5（`fcitx5-remote -r`）。建议每季度跑一次。
 
 ### fcitx5 重载与无头部署
 

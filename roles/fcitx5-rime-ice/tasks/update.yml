@@ -1,0 +1,37 @@
+---
+# 词库/方案升级流程（无标签，由入口控制）：
+#   - playbooks/ime-update.yml 直接 tasks_from 引用（不依赖标签过滤）
+#   - playbooks/app.yml --tags ime-update 经 main.yml 的 include 进入
+
+- name: Install fcitx5 packages
+  apt:
+    name: "{{ fcitx5_packages }}"
+    state: present
+  become: true
+
+- name: Install plum (东风破, pinned 1.x) via git clone
+  git:
+    repo: https://github.com/rime/plum.git
+    dest: "{{ target_user_home }}/.local/share/fcitx5/rime/plum"
+    version: "{{ plum_version }}"
+    depth: 1
+  environment: "{{ proxy_env | default({}) }}"
+
+- name: Update rime-ice recipe via plum
+  shell:
+    cmd: rime_frontend=fcitx5-rime bash rime-install {{ rime_ice_recipe }}
+    chdir: "{{ target_user_home }}/.local/share/fcitx5/rime/plum"
+  environment: "{{ proxy_env | default({}) }}"
+  changed_when: true
+
+- name: Check whether fcitx5 is running
+  command: pgrep -x fcitx5
+  register: rime_update_fcitx5_running
+  changed_when: false
+  failed_when: false
+
+- name: Reload fcitx5 to redeploy rime
+  # fcitx5-remote -r 走 DBus 信号，headless/无会话时快速失败；
+  # 不要用 fcitx5 -r（无实例时会在前台拉起第二个进程）
+  command: fcitx5-remote -r
+  when: rime_update_fcitx5_running.rc == 0

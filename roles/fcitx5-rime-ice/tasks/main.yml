@@ -9,7 +9,7 @@
     name: "{{ fcitx5_packages }}"
     state: present
   become: true
-  tags: [fcitx, rime, ime-update]
+  tags: [fcitx, rime]
 
 - name: Install plum (东风破, pinned 1.x) via git clone
   git:
@@ -18,7 +18,7 @@
     version: "{{ plum_version }}"
     depth: 1
   environment: "{{ proxy_env | default({}) }}"
-  tags: [fcitx, rime, ime-update]
+  tags: [fcitx, rime]
 
 - name: Deploy rime-ice recipe via plum
   shell:
@@ -99,23 +99,7 @@
   when: hyprland_dots.stat.exists
   tags: [fcitx, rime]
 
-# 词库/方案升级入口：ansible-playbook playbooks/app.yml -K --tags ime-update
-- name: Update rime-ice recipe via plum
-  shell:
-    cmd: rime_frontend=fcitx5-rime bash rime-install {{ rime_ice_recipe }}
-    chdir: "{{ target_user_home }}/.local/share/fcitx5/rime/plum"
-  environment: "{{ proxy_env | default({}) }}"
-  changed_when: true
-  tags: [ime-update, never]
-
-- name: Check whether fcitx5 is running
-  command: pgrep -x fcitx5
-  register: rime_update_fcitx5_running
-  changed_when: false
-  failed_when: false
-  tags: [ime-update, never]
-
-- name: Reload fcitx5 to redeploy rime
-  command: fcitx5 -r
-  when: rime_update_fcitx5_running.rc == 0
+# 词库/方案升级入口：--tags ime-update 或 playbooks/ime-update.yml（见 tasks/update.yml）
+- name: Update dicts via tasks/update.yml
+  ansible.builtin.include_tasks: update.yml
   tags: [ime-update, never]

@@ -1,0 +1,19 @@
+---
+# 词库/方案升级专属入口（不依赖标签过滤）
+#   ansible-playbook playbooks/ime-update.yml -K
+# 等价于 playbooks/app.yml --tags ime-update；升级流程见 roles/fcitx5-rime-ice/tasks/update.yml
+
+- name: Update IME dicts (rime-ice via plum)
+  hosts: localhost
+  become: false
+  gather_facts: true
+
+  vars:
+    target_user: "{{ ansible_user_id }}"
+    target_user_home: "{{ ansible_env.HOME }}"
+
+  tasks:
+    - name: Run fcitx5-rime-ice update flow
+      ansible.builtin.import_role:
+        name: fcitx5-rime-ice
+        tasks_from: update.yml
