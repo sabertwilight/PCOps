@@ -3,9 +3,11 @@
 
 orca_version: "1.4.304"
 
-# 官方 release 资产的 sha256（升级版本时同步更新）
-# https://api.github.com/repos/stablyai/orca/releases/latest 中 assets[].digest
-orca_sha256: "6377bd8211d5932ce6a303843feb3ff024fbe0133484bfda45996b343fe9f2c2"
+# 官方 release 资产的 sha256，按架构区分（升级版本时同步更新）
+# https://api.github.com/repos/stablyai/orca/releases/tags/v<version> 中 assets[].digest
+orca_sha256_by_arch:
+  amd64: "6377bd8211d5932ce6a303843feb3ff024fbe0133484bfda45996b343fe9f2c2"
+  arm64: "afd42dd640cbb2458a968f29734659fadbf7c4d2b36807c9dc24041172f4c6cc"
 
 # GitHub 直连失败时依序回落的镜像前缀（"" = 直连优先）
 orca_github_release_base: "https://github.com/stablyai/orca/releases/download"
@@ -16,5 +18,18 @@ orca_mirror_prefixes:
 
 # 远程 server 常驻服务 (install_orca_serve)
 orca_serve_port: 6768
-orca_serve_bind: "127.0.0.1"          # 只听 loopback，配合 SSH 隧道使用
-orca_terminal_memory_max: "16G"       # 每终端 cgroup 内存上限；留空则不限制
+orca_serve_bind: "127.0.0.1"           # 只听 loopback，配合 SSH 隧道使用
+orca_serve_command: /usr/bin/orca-ide  # 不用 PATH 里的 orca-ide：可能是 ~/.local/bin 下的 launcher 软链
+orca_serve_unit: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve.service"
+
+# role 钉住的 ExecStart 整行；installer 只负责生成 unit 骨架（PATH / ORCA_USER_DATA_PATH / Restart 等）
+# 改端口/监听地址只需改上面两个变量，role 会重写这一行，不必重装 unit
+orca_serve_exec_start: "{{ orca_serve_command }} serve --supervise --no-pairing --bind {{ orca_serve_bind }} --port {{ orca_serve_port }}"
+
+# role 钉住的 Environment 行（installer 只写 PATH 与 ORCA_USER_DATA_PATH）
+# 每项是一条 Environment= 赋值；regexp 取第一个 '=' 之前的键名
+orca_serve_env:
+  - "ORCA_TERMINAL_MEMORY_MAX=16G"                                    # 每终端 cgroup 内存上限；删掉该行即不限制
+  - "ORCA_SERVE_GPU=1"
+  - "ELECTRON_OZONE_PLATFORM_HINT=wayland"
+  - "GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx"  # XWayland Electron 的 fcitx5 输入法通道，缺失时切到雾凇拼音不出候选框

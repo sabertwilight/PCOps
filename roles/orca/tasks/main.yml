@@ -13,9 +13,10 @@
   ansible.builtin.set_fact:
     orca_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
 
-- name: Resolve deb name
+- name: Resolve deb name and checksum
   ansible.builtin.set_fact:
     orca_deb_name: "orca-ide_{{ orca_version }}_{{ orca_arch }}.deb"
+    orca_sha256: "{{ orca_sha256_by_arch[orca_arch] }}"
 
 - name: Resolve download URLs with mirror fallback
   ansible.builtin.set_fact:
@@ -36,8 +37,21 @@
     path: /usr/bin/orca-ide
   register: orca_installed
 
+- name: Query installed Orca version
+  ansible.builtin.command:
+    argv:
+      - dpkg-query
+      - -W
+      - -f=${Version}
+      - orca-ide
+  register: orca_installed_version
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+# 版本与 orca_version 不一致也重装：只判 /usr/bin/orca-ide 存在会让已装版本悄悄漂移
 - name: Install Orca desktop app
-  when: not orca_installed.stat.exists
+  when: not orca_installed.stat.exists or orca_installed_version.stdout != orca_version
   block:
     - name: Ensure cache directory exists
       ansible.builtin.file:
@@ -96,29 +110,35 @@
   block:
     - name: Check orca-serve service unit
       ansible.builtin.stat:
-        path: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve.service"
-      register: orca_serve_unit
+        path: "{{ orca_serve_unit }}"
+      register: orca_serve_unit_stat
 
+    # installer 原生支持 --bind / --command；unit 已存在时不重装（重装会清掉 serve 的 give-up 状态）
     - name: Install orca serve service
       ansible.builtin.command:
-        cmd: orca-ide serve service install --port {{ orca_serve_port }}
-      when: not orca_serve_unit.stat.exists
+        cmd: >-
+          {{ orca_serve_command }} serve service install
+          --port {{ orca_serve_port }}
+          --bind {{ orca_serve_bind }}
+          --command {{ orca_serve_command }}
+      when: not orca_serve_unit_stat.stat.exists
       changed_when: true
 
-    - name: Pin orca serve to loopback only
-      ansible.builtin.replace:
-        path: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve.service"
-        regexp: '^(ExecStart=/usr/bin/orca-ide serve(?:(?! --bind).)*)$'
-        replace: '\1 --bind {{ orca_serve_bind }}'
+    # 整行钉住而不是用正则追加 --bind：installer 选的命令路径不固定，正则不匹配时静默失效
+    - name: Pin orca serve ExecStart
+      ansible.builtin.lineinfile:
+        path: "{{ orca_serve_unit }}"
+        line: "ExecStart={{ orca_serve_exec_start }}"
+        regexp: '^ExecStart='
       notify: Restart orca serve
 
-    - name: Set per-terminal memory cap
+    - name: Pin orca serve environment
       ansible.builtin.lineinfile:
-        path: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve.service"
-        line: "Environment=ORCA_TERMINAL_MEMORY_MAX={{ orca_terminal_memory_max }}"
-        regexp: '^Environment=ORCA_TERMINAL_MEMORY_MAX='
-        insertafter: '^Environment=ORCA_USER_DATA_PATH='
-      when: orca_terminal_memory_max | length > 0
+        path: "{{ orca_serve_unit }}"
+        line: "Environment={{ item }}"
+        regexp: "^Environment={{ item.split('=')[0] }}="
+        insertafter: '^\[Service\]$'
+      loop: "{{ orca_serve_env }}"
       notify: Restart orca serve
 
     - name: Check linger status
@@ -126,6 +146,7 @@
         cmd: loginctl show-user {{ ansible_user_id }} -p Linger
       register: orca_linger
       changed_when: false
+      check_mode: false
 
     - name: Enable linger so serve survives logout
       ansible.builtin.command:
