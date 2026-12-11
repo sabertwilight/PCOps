@@ -92,6 +92,10 @@
       when: install_feeluown | default(true)
       tags: [app, music]
 
+    - role: orca
+      when: install_orca | default(true)
+      tags: [app, orca]
+
     # 内网访问（任意 SSH 端点 -> SOCKS5）
     - role: ssh-intranet-tunnel
       when: install_ssh_intranet_tunnel | default(false)

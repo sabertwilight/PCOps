@@ -1,0 +1,141 @@
+---
+# orca role tasks
+# 安装 Orca (agent 舰队 IDE) 并可选部署远程常驻 server (orca-ide serve)
+# Ubuntu 24.04 注意：系统启用了 apparmor userns 限制，Electron 应用必须安装
+# /etc/apparmor.d profile 才能启动（与 CherryStudio/1password 同款机制）
+
+- name: Fail if not Ubuntu
+  ansible.builtin.fail:
+    msg: "orca role 仅支持 Ubuntu，当前系统: {{ ansible_distribution }}"
+  when: ansible_distribution != "Ubuntu"
+
+- name: Resolve architecture
+  ansible.builtin.set_fact:
+    orca_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
+
+- name: Resolve deb name
+  ansible.builtin.set_fact:
+    orca_deb_name: "orca-ide_{{ orca_version }}_{{ orca_arch }}.deb"
+
+- name: Resolve download URLs with mirror fallback
+  ansible.builtin.set_fact:
+    orca_download_urls: >-
+      {{ orca_mirror_prefixes
+         | map('regex_replace', '$', orca_github_release_base ~ '/v' ~ orca_version ~ '/' ~ orca_deb_name)
+         | list }}
+
+- name: Set proxy environment
+  ansible.builtin.set_fact:
+    orca_proxy_env:
+      http_proxy: "{{ proxy_http }}"
+      https_proxy: "{{ proxy_https }}"
+  when: configure_proxy | default(false)
+
+- name: Check if Orca is installed
+  ansible.builtin.stat:
+    path: /usr/bin/orca-ide
+  register: orca_installed
+
+- name: Install Orca desktop app
+  when: not orca_installed.stat.exists
+  block:
+    - name: Ensure cache directory exists
+      ansible.builtin.file:
+        path: "{{ cache_dir }}/orca"
+        state: directory
+        mode: '0755'
+
+    - name: Check cached deb checksum
+      ansible.builtin.stat:
+        path: "{{ cache_dir }}/orca/{{ orca_deb_name }}"
+        checksum_algorithm: sha256
+      register: orca_cached_deb
+
+    - name: Download Orca deb package (mirror fallback)
+      ansible.builtin.shell: |
+        set -o pipefail
+        for url in "{{ orca_download_urls | join('" "') }}"; do
+          curl -fL --connect-timeout 15 --retry 2 \
+            -o "{{ cache_dir }}/orca/{{ orca_deb_name }}" "$url" && exit 0
+          rm -f "{{ cache_dir }}/orca/{{ orca_deb_name }}"
+        done
+        exit 1
+      args:
+        executable: /bin/bash
+      environment: "{{ orca_proxy_env | default({}) }}"
+      when: orca_cached_deb.stat.checksum | default('') != orca_sha256
+      changed_when: true
+
+    - name: Verify deb checksum
+      ansible.builtin.command:
+        cmd: sha256sum {{ cache_dir }}/orca/{{ orca_deb_name }}
+      register: orca_deb_sum
+      changed_when: false
+      failed_when: orca_deb_sum.stdout.split(' ')[0] != orca_sha256
+
+    - name: Install Orca deb package
+      ansible.builtin.apt:
+        deb: "{{ cache_dir }}/orca/{{ orca_deb_name }}"
+        state: present
+        update_cache: false
+      become: true
+
+- name: Install Orca AppArmor profile (required on Ubuntu 24.04 userns restriction)
+  ansible.builtin.copy:
+    remote_src: true
+    src: /opt/Orca/resources/apparmor-profile
+    dest: /etc/apparmor.d/orca-ide
+    mode: '0644'
+    owner: root
+    group: root
+  become: true
+  notify: Reload Orca AppArmor profile
+
+- name: Deploy Orca remote serve
+  when: install_orca_serve | bool
+  block:
+    - name: Check orca-serve service unit
+      ansible.builtin.stat:
+        path: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve.service"
+      register: orca_serve_unit
+
+    - name: Install orca serve service
+      ansible.builtin.command:
+        cmd: orca-ide serve service install --port {{ orca_serve_port }}
+      when: not orca_serve_unit.stat.exists
+      changed_when: true
+
+    - name: Pin orca serve to loopback only
+      ansible.builtin.replace:
+        path: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve.service"
+        regexp: '^(ExecStart=/usr/bin/orca-ide serve(?:(?! --bind).)*)$'
+        replace: '\1 --bind {{ orca_serve_bind }}'
+      notify: Restart orca serve
+
+    - name: Set per-terminal memory cap
+      ansible.builtin.lineinfile:
+        path: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve.service"
+        line: "Environment=ORCA_TERMINAL_MEMORY_MAX={{ orca_terminal_memory_max }}"
+        regexp: '^Environment=ORCA_TERMINAL_MEMORY_MAX='
+        insertafter: '^Environment=ORCA_USER_DATA_PATH='
+      when: orca_terminal_memory_max | length > 0
+      notify: Restart orca serve
+
+    - name: Check linger status
+      ansible.builtin.command:
+        cmd: loginctl show-user {{ ansible_user_id }} -p Linger
+      register: orca_linger
+      changed_when: false
+
+    - name: Enable linger so serve survives logout
+      ansible.builtin.command:
+        cmd: loginctl enable-linger {{ ansible_user_id }}
+      when: orca_linger.stdout != 'Linger=yes'
+      changed_when: true
+
+    - name: Ensure orca serve is enabled and running
+      ansible.builtin.systemd_service:
+        name: orca-serve
+        scope: user
+        enabled: true
+        state: started

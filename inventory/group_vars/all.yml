@@ -31,6 +31,8 @@ install_fcitx5_rime_ice: true       # fcitx5 + rime-ice 雾凇拼音
 install_voice_input: true           # fcitx5-vinput + 豆包语音官方 ASR（需 -e @my-config.yml 提供 API Key）
 add_user_to_input_group: true      # 添加用户到 input 组
 install_volume_control: true        # WirePlumber 每应用音量控制
+install_orca: true                    # Orca agent 舰队 IDE
+install_orca_serve: true              # Orca 远程 server 常驻服务 (orca-ide serve)
 
 # ===========================================
 # 版本标签 (可覆盖)

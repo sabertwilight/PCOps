@@ -1,0 +1,20 @@
+---
+# orca role defaults
+
+orca_version: "1.4.304"
+
+# 官方 release 资产的 sha256（升级版本时同步更新）
+# https://api.github.com/repos/stablyai/orca/releases/latest 中 assets[].digest
+orca_sha256: "6377bd8211d5932ce6a303843feb3ff024fbe0133484bfda45996b343fe9f2c2"
+
+# GitHub 直连失败时依序回落的镜像前缀（"" = 直连优先）
+orca_github_release_base: "https://github.com/stablyai/orca/releases/download"
+orca_mirror_prefixes:
+  - ""
+  - "https://ghfast.top/"
+  - "https://gh-proxy.com/"
+
+# 远程 server 常驻服务 (install_orca_serve)
+orca_serve_port: 6768
+orca_serve_bind: "127.0.0.1"          # 只听 loopback，配合 SSH 隧道使用
+orca_terminal_memory_max: "16G"       # 每终端 cgroup 内存上限；留空则不限制
