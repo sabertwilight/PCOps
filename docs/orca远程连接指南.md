@@ -30,18 +30,23 @@ role 做的事（对应 `roles/orca/tasks/main.yml` 的 serve block）：
 
 | 项 | 值/命令 |
 |---|---|
-| systemd user 服务 | `orca-ide serve service install --port 6768`，跑 `orca serve --supervise --no-pairing` |
-| 监听范围 | 强制 `--bind 127.0.0.1`（unit 内 ExecStart 追加） |
+| systemd user 服务 | `/usr/bin/orca-ide serve service install --port 6768 --bind 127.0.0.1 --command /usr/bin/orca-ide`（仅 unit 不存在时；跑 `orca serve --supervise --no-pairing`） |
+| ExecStart | role 整行钉住：`/usr/bin/orca-ide serve --supervise --no-pairing --bind 127.0.0.1 --port 6768`（改端口/地址只重写这一行，不重装 unit） |
+| 监听范围 | `--bind 127.0.0.1`（`orca_serve_bind`） |
 | 终端内存上限 | `ORCA_TERMINAL_MEMORY_MAX=16G`（每终端独立 systemd user scope） |
+| 其他 Environment | `ORCA_SERVE_GPU=1`、`ELECTRON_OZONE_PLATFORM_HINT=wayland`、`GTK_IM_MODULE/QT_IM_MODULE/XMODIFIERS=fcitx`（`orca_serve_env`） |
 | 保活 | `loginctl enable-linger <user>`（登出后服务仍活） |
 
 手工等价命令（不跑 ansible 时）：
 
 ```bash
-orca-ide serve service install --port 6768
+/usr/bin/orca-ide serve service install --port 6768 --bind 127.0.0.1 --command /usr/bin/orca-ide
 # 然后编辑 ~/.config/systemd/user/orca-serve.service：
 #   ExecStart=/usr/bin/orca-ide serve --supervise --no-pairing --bind 127.0.0.1 --port 6768
 #   Environment=ORCA_TERMINAL_MEMORY_MAX=16G
+#   Environment=ORCA_SERVE_GPU=1
+#   Environment=ELECTRON_OZONE_PLATFORM_HINT=wayland
+#   Environment=GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
 systemctl --user daemon-reload && systemctl --user restart orca-serve
 loginctl enable-linger $USER
 ```
