@@ -7,7 +7,7 @@ This file provides guidance to coding agents (Claude Code, Kimi Code, etc.) work
 PCOps — 个人桌面与工具链的 Ansible 自动化项目，目标系统 **Ubuntu 24.04 LTS (Noble Numbat)**，在 localhost 上运行。两条主线：
 
 - **Hyprland 桌面**（fork 自 [JaKooLit/Ubuntu-Hyprland](https://github.com/JaKooLit/Ubuntu-Hyprland)）：Wayland 合成器及主题、dotfiles 的自动化安装
-- **应用与工具**：输入法、浏览器、开发工具、语音输入、AI 工具等桌面应用
+- **应用与工具**：输入法、浏览器、开发工具、语音输入、AI 工具、AI agent 编排（Orca）等桌面应用
 
 ## Key Commands
 
@@ -51,11 +51,11 @@ cd roles/<role_name> && molecule test
 ### Playbooks（入口在 `playbooks/`，根目录没有 playbook.yml）
 
 - `playbooks/hyprland.yml` — 桌面环境：`proxy` → `00-prerequisites` → `01-hyprland-ppa` → `02-core-packages` → `03-fonts` → `04-build-tools` → 可选组件（`sddm`/`nvidia`/`gtk-themes`/`bluetooth`/`thunar`/`zsh`/`ags`/`dotfiles`/`fcitx5-rime-ice`/`volume-control`）→ `final-check`；pre_tasks 做 Ubuntu 24.04 / NVIDIA / 登录管理器检测
-- `playbooks/app.yml` — 桌面应用：`fcitx5-rime-ice`、`google-chrome`、`microsoft-edge`、`vscode`、`dbeaver`、`scc`、`jq`、`yq`、`fastfetch`、`docker`、`ai-balance`、`cherrystudio`、`obsidian`、`drawio`、`dida`、`wechat`、`feeluown`、`voice-input` 等
+- `playbooks/app.yml` — 桌面应用：`fcitx5-rime-ice`、`google-chrome`、`microsoft-edge`、`vscode`、`dbeaver`、`scc`、`jq`、`yq`、`fastfetch`、`docker`、`ai-balance`、`cherrystudio`、`obsidian`、`drawio`、`dida`、`wechat`、`feeluown`、`orca`、`voice-input` 等
 
 ### 配置（`inventory/group_vars/all.yml`）
 
-- 可选组件开关：`install_nvidia`、`install_sddm`、`install_ags`、`install_dotfiles`、`install_fcitx5_rime_ice`、`install_voice_input`（需 API Key，缺失时 role 会 fail-fast 并提示控制台开通步骤）、`install_volume_control` 等
+- 可选组件开关：`install_nvidia`、`install_sddm`、`install_ags`、`install_dotfiles`、`install_fcitx5_rime_ice`、`install_voice_input`（需 API Key，缺失时 role 会 fail-fast 并提示控制台开通步骤）、`install_volume_control`、`install_orca`、`install_orca_serve`（默认 true；远程接入见 `docs/orca远程连接指南.md`）等
 - 版本标签：`ags_version`、`swww_version`、`wallust_version` 等（可用 `-e` 覆盖）
 - 构建与缓存：`build_dir`、`cache_dir`、`offline_mode`、`use_cache`
 - 代理（中国大陆用户）：`configure_proxy` + `proxy_http/proxy_https/proxy_all`；`proxy` role 总是最先运行并构建全局 `proxy_env`，**role 里所有外网任务都应挂 `environment: "{{ proxy_env }}"`**
