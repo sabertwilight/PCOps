@@ -32,4 +32,4 @@ orca_serve_env:
   - "ORCA_TERMINAL_MEMORY_MAX=16G"                                    # 每终端 cgroup 内存上限；删掉该行即不限制
   - "ORCA_SERVE_GPU=1"
   - "ELECTRON_OZONE_PLATFORM_HINT=wayland"
-  - "GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx"
+  - "GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx"  # XWayland Electron 的 fcitx5 输入法通道，缺失时切到雾凇拼音不出候选框

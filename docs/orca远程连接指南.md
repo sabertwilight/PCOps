@@ -47,6 +47,8 @@ role 做的事（对应 `roles/orca/tasks/main.yml` 的 serve block）：
 #   Environment=ORCA_SERVE_GPU=1
 #   Environment=ELECTRON_OZONE_PLATFORM_HINT=wayland
 #   Environment=GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
+#     ↑ Orca serve 界面是 systemd 拉起的 XWayland Electron（--ozone-platform=x11），
+#       不带这三个变量没有输入法通道，切到雾凇拼音不出候选框（2026-12-11 实测）
 systemctl --user daemon-reload && systemctl --user restart orca-serve
 loginctl enable-linger $USER
 ```
