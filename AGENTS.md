@@ -77,6 +77,7 @@ cd roles/<role_name> && molecule test
 
 - `Agent语音输入与输出端解决方案.md` — **语音输入已部署定型**（fcitx5-vinput + 豆包语音官方 ASR），含 Resource ID、鉴权改造、费用与排障；改语音相关 role 前必读
 - `ubuntu输入法架构与rime维护.md` — 输入法框架/协议/Rime 引擎架构 + 备选词精确性手段与词库升级（`playbooks/ime-update.yml`）维护手册；改 fcitx5 相关 role 前可读
+- `orca远程连接指南.md` — Orca server/client 远程接入拓扑（Sakurafrp SSH 隧道 + pairing）、常驻与内存上限、实测排障表；改 `orca` role 或远程连接前必读
 - `design.md` / `data-disk.md` / `linux-desktop-essentials.md` — 其他设计笔记
 
 ## Important Notes
