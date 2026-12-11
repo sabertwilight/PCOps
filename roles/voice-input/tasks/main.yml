@@ -1,7 +1,7 @@
 ---
 # voice-input tasks
 # 部署 fcitx5-vinput + 豆包语音官方 ASR API（云端 provider 路线）
-# 排障与背景见 docs/Agent语音输入与输出端解决方案.md 第二部分「0. 实施记录」
+# 排障与背景见 roles/voice-input/docs/Agent语音输入与输出端解决方案.md 第二部分「0. 实施记录」
 
 - name: Fail if not Ubuntu
   fail:

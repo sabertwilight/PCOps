@@ -1,7 +1,7 @@
 # Ubuntu 输入法架构与 Rime 维护指南
 
 > 本机形态：Ubuntu 24.04 + Hyprland（Wayland）+ fcitx5（框架）+ librime（引擎）+ rime-ice 雾凇拼音（方案包）+ octagram 八股文语言模型。
-> 语音输入（fcitx5-vinput）是并列的框架插件，见 `Agent语音输入与输出端解决方案.md`。
+> 语音输入（fcitx5-vinput）是并列的框架插件，见 `../../voice-input/docs/Agent语音输入与输出端解决方案.md`。
 > 快照日期：2026-12-01。
 
 ## 1. 概念分层：框架 vs 引擎

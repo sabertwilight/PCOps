@@ -72,5 +72,3 @@ my-config.yml
 test-results/
 *.tmp
 
-# Superpowers
-docs/superpowers

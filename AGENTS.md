@@ -55,7 +55,7 @@ cd roles/<role_name> && molecule test
 
 ### 配置（`inventory/group_vars/all.yml`）
 
-- 可选组件开关：`install_nvidia`、`install_sddm`、`install_ags`、`install_dotfiles`、`install_fcitx5_rime_ice`、`install_voice_input`（需 API Key，缺失时 role 会 fail-fast 并提示控制台开通步骤）、`install_volume_control`、`install_orca`、`install_orca_serve`（默认 true；远程接入见 `docs/orca远程连接指南.md`）等
+- 可选组件开关：`install_nvidia`、`install_sddm`、`install_ags`、`install_dotfiles`、`install_fcitx5_rime_ice`、`install_voice_input`（需 API Key，缺失时 role 会 fail-fast 并提示控制台开通步骤）、`install_volume_control`、`install_orca`、`install_orca_serve`（默认 true；远程接入见 `roles/orca/docs/orca远程连接指南.md`）等
 - 版本标签：`ags_version`、`swww_version`、`wallust_version` 等（可用 `-e` 覆盖）
 - 构建与缓存：`build_dir`、`cache_dir`、`offline_mode`、`use_cache`
 - 代理（中国大陆用户）：`configure_proxy` + `proxy_http/proxy_https/proxy_all`；`proxy` role 总是最先运行并构建全局 `proxy_env`，**role 里所有外网任务都应挂 `environment: "{{ proxy_env }}"`**
@@ -73,12 +73,15 @@ cd roles/<role_name> && molecule test
 
 部署到用户 home 的静态资源：zsh 主题、`fastfetch/`、`gtk-3.0/`、`hyprland.desktop`、SDDM 背景、Thunar/xfce4 配置。
 
-### Docs（`docs/`）
+### Docs
 
-- `Agent语音输入与输出端解决方案.md` — **语音输入已部署定型**（fcitx5-vinput + 豆包语音官方 ASR），含 Resource ID、鉴权改造、费用与排障；改语音相关 role 前必读
-- `ubuntu输入法架构与rime维护.md` — 输入法框架/协议/Rime 引擎架构 + 备选词精确性手段与词库升级（`playbooks/ime-update.yml`）维护手册；改 fcitx5 相关 role 前可读
-- `orca远程连接指南.md` — Orca server/client 远程接入拓扑（Sakurafrp SSH 隧道 + pairing）、常驻与内存上限、实测排障表；改 `orca` role 或远程连接前必读
-- `design.md` / `data-disk.md` / `linux-desktop-essentials.md` — 其他设计笔记
+role 长文档放 `roles/<name>/docs/`，与 role 一起维护；`docs/`（仓库根）只放跨 role 的通用设计笔记。
+
+- `roles/voice-input/docs/Agent语音输入与输出端解决方案.md` — **语音输入已部署定型**（fcitx5-vinput + 豆包语音官方 ASR），含 Resource ID、鉴权改造、费用与排障；改语音相关 role 前必读
+- `roles/fcitx5-rime-ice/docs/ubuntu输入法架构与rime维护.md` — 输入法框架/协议/Rime 引擎架构 + 备选词精确性手段与词库升级（`playbooks/ime-update.yml`）维护手册；改 fcitx5 相关 role 前可读
+- `roles/orca/docs/orca远程连接指南.md` — Orca server/client 远程接入拓扑（Sakurafrp SSH 隧道 + pairing）、常驻与内存上限、实测排障表；改 `orca` role 或远程连接前必读
+- 各 role 下 `2026-*-design.md` / `2026-*-plan.md` 是该 role 当时的设计/实施记录（原 `docs/superpowers/`）
+- `docs/design.md` / `docs/data-disk.md` / `docs/linux-desktop-essentials.md` / `docs/2026-06-04-version-pinning-design.md` — 通用设计笔记
 
 ## Important Notes
 

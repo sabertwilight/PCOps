@@ -83,7 +83,7 @@ playbooks/            # 入口 playbook
 roles/                # 每个组件一个 role（tasks/ + defaults/，按需 handlers/、vars/）
 inventory/
   group_vars/all.yml  #   开关、版本号、代理配置
-docs/                 # 设计文档与维护手册
+docs/                 # 通用设计笔记（role 文档在各 roles/<name>/docs/）
 scripts/uninstall.sh  # 引导式卸载
 ```
 
@@ -113,9 +113,9 @@ scripts/uninstall.sh  # 引导式卸载
 
 ## 文档
 
-- [`docs/orca远程连接指南.md`](docs/orca远程连接指南.md) — Orca server/client 远程接入拓扑（SSH 隧道 + pairing）、常驻与内存上限、实测排障表
-- [`docs/Agent语音输入与输出端解决方案.md`](docs/Agent语音输入与输出端解决方案.md) — 语音输入已部署定型（fcitx5-vinput + 豆包语音官方 ASR），含排障
-- [`docs/ubuntu输入法架构与rime维护.md`](docs/ubuntu输入法架构与rime维护.md) — 输入法框架/协议/Rime 引擎架构与词库升级
+- [`roles/orca/docs/orca远程连接指南.md`](roles/orca/docs/orca远程连接指南.md) — Orca server/client 远程接入拓扑（SSH 隧道 + pairing）、常驻与内存上限、实测排障表
+- [`roles/voice-input/docs/Agent语音输入与输出端解决方案.md`](roles/voice-input/docs/Agent语音输入与输出端解决方案.md) — 语音输入已部署定型（fcitx5-vinput + 豆包语音官方 ASR），含排障
+- [`roles/fcitx5-rime-ice/docs/ubuntu输入法架构与rime维护.md`](roles/fcitx5-rime-ice/docs/ubuntu输入法架构与rime维护.md) — 输入法框架/协议/Rime 引擎架构与词库升级
 - [`AGENTS.md`](AGENTS.md) — 面向 coding agent 的仓库指南（架构、约定、命令）
 
 ---
