@@ -1,295 +1,146 @@
-<div align="center">
+# PCOps
 
-# 💌 KooL's Ubuntu Hyprland Installer 💌
+个人桌面与工具链的 **Ansible 自动化**项目，目标系统 **Ubuntu 24.04 LTS (Noble Numbat)**，在 localhost 上运行。
 
-## For Ubuntu 24.04 Noble Numbat
+两条主线：
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/JaKooLit/Hyprland-Dots/main/assets/latte.png" width="400" />
-</p>
+- **Hyprland 桌面**（fork 自 [JaKooLit/Ubuntu-Hyprland](https://github.com/JaKooLit/Ubuntu-Hyprland)）：Wayland 合成器、主题、dotfiles 的自动化安装
+- **应用与工具**：输入法、浏览器、开发工具、语音输入、AI 工具、AI agent 编排（Orca）等
 
-![GitHub Repo stars](https://img.shields.io/github/stars/JaKooLit/Ubuntu-Hyprland?style=for-the-badge&color=cba6f7) ![GitHub last commit](https://img.shields.io/github/last-commit/JaKooLit/Ubuntu-Hyprland?style=for-the-badge&color=b4befe) ![GitHub repo size](https://img.shields.io/github/repo-size/JaKooLit/Ubuntu-Hyprland?style=for-the-badge&color=cba6f7) <a href="https://discord.gg/kool-tech-world"> <img src="https://img.shields.io/discord/1151869464405606400?style=for-the-badge&logo=discord&color=cba6f7&link=https%3A%2F%2Fdiscord.gg%kool-tech-world"> </a>
-
-<br/>
-</div>
-
-<div align="center">
-<br>
-  <a href="#-prerequisites"><kbd>&emsp;<br>&emsp;Prerequisites&emsp;<br>&emsp;</kbd></a>&ensp;&ensp;
-  <a href="#-installation"><kbd>&emsp;<br>&emsp;Installation&emsp;<br>&emsp;</kbd></a>&ensp;&ensp;
-  <a href="#-configuration"><kbd>&emsp;<br>&emsp;Configuration&emsp;<br>&emsp;</kbd></a>&ensp;&ensp;
-  <a href="#gallery-and-videos"><kbd>&emsp;<br>&emsp;Gallery&emsp;<br>&emsp;</kbd></a>&ensp;&ensp;
- </div><br>
-
-> [!NOTE]
-> Ubuntu 24.04 LTS specific
-
-### Update:
-
-- We are now using a PPA to get current Hyprland Packages
-- https://github.com/cppiber/hyprland-ppa
-- Install times are much shorter
-- Updates to Hyprland will come during normal updates
-- The current Jak dotfiles are compatible with this release
-- **NEW**: Ansible-based installation for better automation and idempotency
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/JaKooLit/Hyprland-Dots/main/assets/latte.png" width="200" />
-</p>
-
-<div align="center">
-👇 KOOL's Hyprland-Dots related Links 👇
-<br/>
-</div>
-<div align="center">
-<br>
-  <a href="https://github.com/JaKooLit/Hyprland-Dots/tree/Ubuntu-24.04-Dots"><kbd>&emsp;<br>&emsp;Hyprland-Dots Ubuntu 24.04 repo&emsp;<br>&emsp;</kbd></a>&ensp;&ensp;
-  <a href="https://www.youtube.com/playlist?list=PLDtGd5Fw5_GjXCznR0BzCJJDIQSZJRbxx"><kbd>&emsp;<br>&emsp;Youtube&emsp;<br>&emsp;</kbd></a>&ensp;&ensp;
-  <a href="https://github.com/JaKooLit/Hyprland-Dots/wiki"><kbd>&emsp;<br>&emsp;Wiki&emsp;<br>&emsp;</kbd></a>&ensp;&ensp;
-  <a href="https://github.com/JaKooLit/Hyprland-Dots/wiki/Keybinds"><kbd>&emsp;<br>&emsp;Keybinds&emsp;<br>&emsp;</kbd></a>&ensp;&ensp;
-  <a href="https://github.com/JaKooLit/Hyprland-Dots/wiki/FAQ"><kbd>&emsp;<br>&emsp;FAQ&emsp;<br>&emsp;</kbd></a>&ensp;&ensp;
-  <a href="https://discord.gg/kool-tech-world"><kbd>&emsp;<br>&emsp;Discord&emsp;<br>&emsp;</kbd></a>
-</div><br>
-
-> [!IMPORTANT]
-> Install a backup tool like `snapper` or `timeshift` and backup your system before installing Hyprland (HIGHLY RECOMMENDED).
-
-> [!CAUTION]
-> Clone this repository in a directory where you have write permissions (e.g., HOME). Else the installation will fail.
+所有 role 面向幂等编写：重复运行只做必要变更。
 
 ---
 
-## ⚠️ Prerequisites
+## 前置条件
 
-- Do not run this installer as sudo or as root
-- This installer requires a user with sudo privilege to install packages
-- This is only for Ubuntu 24.04 LTS Noble Numbat
-
-### Install Ansible
+- Ubuntu 24.04 LTS（Noble Numbat），x86_64 / arm64
+- 有 sudo 权限的普通用户；**不要以 root 或 sudo 运行 playbook**
+- Ansible ≥ 2.16
 
 ```bash
-sudo apt update
-sudo apt install ansible
+sudo apt update && sudo apt install -y ansible
 ```
 
 ---
 
-## 🚀 Installation
-
-### Quick Start
+## 快速开始
 
 ```bash
-# Clone the repository
-git clone -b 24.04 --depth=1 https://github.com/JaKooLit/Ubuntu-Hyprland.git ~/Ubuntu-Hyprland-24.04
-cd ~/Ubuntu-Hyprland-24.04
+git clone git@github.com:sabertwilight/PCOps.git
+cd PCOps
 
-# Run the playbook
-ansible-playbook playbook.yml -K
+# 桌面环境（Wayland 合成器 + 主题 + dotfiles）
+ansible-playbook playbooks/hyprland.yml -K
+
+# 应用与工具
+ansible-playbook playbooks/app.yml -K
 ```
 
-### Install Specific Components
+`-K` 用于在任务级 `become: true` 的步骤（apt 等）输入 sudo 密码；playbook 本身以当前用户运行。
+
+### 只装部分组件
 
 ```bash
-# Install only core components
-ansible-playbook playbook.yml -K --tags "core"
-
-# Install NVIDIA configuration
-ansible-playbook playbook.yml -K --tags "nvidia"
-
-# Install Zsh and dotfiles
-ansible-playbook playbook.yml -K --tags "zsh,dotfiles"
-
-# List all available tags
-ansible-playbook playbook.yml --list-tags
+ansible-playbook playbooks/app.yml -K --tags dev          # 开发工具
+ansible-playbook playbooks/hyprland.yml -K --tags core    # 桌面核心组件
+ansible-playbook playbooks/app.yml -K --tags voice        # 语音输入（需 API Key，见下文）
+ansible-playbook playbooks/app.yml -K --tags orca         # Orca agent 舰队 IDE + 远程 serve
+ansible-playbook playbooks/app.yml --list-tags            # 列出全部 tags
 ```
 
-### Use Custom Configuration
+### 自定义配置
+
+`inventory/group_vars/all.yml` 存放非敏感开关与版本号，可用 `-e` 覆盖：
 
 ```bash
-# Create a custom config file
-cat > my-config.yml << EOF
-install_nvidia: true
-install_gtk_themes: true
-install_bluetooth: false
-install_thunar: true
-install_zsh: true
-install_dotfiles: true
-EOF
-
-# Run with custom config
-ansible-playbook playbook.yml -K -e "@my-config.yml"
+ansible-playbook playbooks/app.yml -K -e "install_orca_serve=false"
 ```
 
-### Dry Run (Check Mode)
+**密钥只走 `my-config.yml`**（仓库根目录，已被 `.gitignore` 忽略）：
 
 ```bash
-ansible-playbook playbook.yml -K --check
+ansible-playbook playbooks/app.yml -K -e "@my-config.yml" --tags voice
+```
+
+不要引入 ansible-vault，也不要把 API Key 写进 `inventory/` 或 role。
+
+### 干跑与检查
+
+```bash
+ansible-playbook playbooks/app.yml -K --check   # 干跑
+ansible-playbook playbooks/app.yml --syntax-check
 ```
 
 ---
 
-## ⚙️ Configuration
+## 项目结构
 
-Edit `inventory/group_vars/all.yml` to customize the installation:
+```
+playbooks/            # 入口 playbook
+  hyprland.yml        #   桌面环境
+  app.yml             #   应用与工具
+  ime-update.yml      #   输入法词库/配置更新
+roles/                # 每个组件一个 role（tasks/ + defaults/，按需 handlers/、vars/）
+inventory/
+  group_vars/all.yml  #   开关、版本号、代理配置
+docs/                 # 设计文档与维护手册
+scripts/uninstall.sh  # 引导式卸载
+```
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `install_nvidia` | `false` | Install NVIDIA drivers (auto-detected) |
-| `install_gtk_themes` | `true` | Install GTK themes and icons |
-| `install_bluetooth` | `true` | Install and configure Bluetooth |
-| `install_thunar` | `true` | Install Thunar file manager |
-| `install_sddm` | `true` | Install SDDM login manager |
-| `install_zsh` | `true` | Install Zsh + Oh-My-Zsh |
-| `install_ags` | `true` | Install AGS desktop overview |
-| `install_dotfiles` | `true` | Deploy KooL Hyprland dotfiles |
-| `offline_mode` | `false` | Use cached files only |
-| `use_cache` | `true` | Cache downloads for offline use |
-
----
-
-## 📦 Available Tags
-
-| Tag | Description |
-|-----|-------------|
-| `core` | All core components |
-| `prerequisites` | System checks and dependencies |
-| `hyprland` | Hyprland PPA and installation |
-| `packages` | Core packages |
-| `fonts` | Font installation |
-| `build-tools` | Tools built from source |
-| `sddm` | SDDM login manager |
-| `nvidia` | NVIDIA configuration |
-| `gtk` | GTK themes |
-| `bluetooth` | Bluetooth |
-| `thunar` | File manager |
-| `zsh` | Shell |
-| `ags` | Desktop overview |
-| `rog` | ASUS ROG tools |
-| `dotfiles` | Configuration files |
-| `optional` | All optional components |
+`inventory/group_vars/all.yml` 只放**非敏感**内容；包下载类的 role 复用 `cache_dir`（默认 `~/.cache/hyprland-ansible/`）。
 
 ---
 
-## 💥 Uninstall
+## 常用开关
+
+| 开关 | 默认 | 说明 |
+|---|---|---|
+| `install_nvidia` | `false` | NVIDIA 驱动配置（会 blacklist nouveau） |
+| `install_sddm` | `true` | SDDM 登录管理器 |
+| `install_ags` | `true` | AGS 桌面概览 |
+| `install_dotfiles` | `true` | KooL Hyprland dotfiles |
+| `install_fcitx5_rime_ice` | `true` | fcitx5 + rime-ice 雾凇拼音 |
+| `install_voice_input` | `true` | fcitx5-vinput + 豆包语音 ASR（需 API Key，缺失时 fail-fast 提示开通步骤） |
+| `install_volume_control` | `true` | WirePlumber 每应用音量控制 |
+| `install_feeluown` | `true` | feeluown 音乐播放器 |
+| `install_orca` | `true` | Orca agent 舰队 IDE |
+| `install_orca_serve` | `true` | Orca 远程 server 常驻服务（`orca-ide serve`） |
+| `install_ssh_intranet_tunnel` | `false` | 任意 SSH 端点 → SOCKS5 内网访问 |
+| `configure_proxy` | `true` | 为外网任务注入 `proxy_env`（`proxy_http`/`proxy_https`） |
+| `offline_mode` / `use_cache` | `false` / `true` | 离线安装与缓存策略 |
+
+---
+
+## 文档
+
+- [`docs/orca远程连接指南.md`](docs/orca远程连接指南.md) — Orca server/client 远程接入拓扑（SSH 隧道 + pairing）、常驻与内存上限、实测排障表
+- [`docs/Agent语音输入与输出端解决方案.md`](docs/Agent语音输入与输出端解决方案.md) — 语音输入已部署定型（fcitx5-vinput + 豆包语音官方 ASR），含排障
+- [`docs/ubuntu输入法架构与rime维护.md`](docs/ubuntu输入法架构与rime维护.md) — 输入法框架/协议/Rime 引擎架构与词库升级
+- [`AGENTS.md`](AGENTS.md) — 面向 coding agent 的仓库指南（架构、约定、命令）
+
+---
+
+## 卸载
 
 ```bash
 ./scripts/uninstall.sh
 ```
 
 > [!WARNING]
-> USE with caution as it may render your system unstable. The best way to revert is via timeshift or snapper.
+> 卸载可能使系统处于不稳定状态；桌面环境的回退建议优先用 timeshift / snapper 快照。
 
 ---
 
-## Gallery and Videos
+## 开发约定
 
-### 🎥 Video Tutorials
-
-- [YOUTUBE-LINK](https://youtu.be/wQ70lo7P6vA?si=_QcbrNKh_Bg0L3wC)
-- [YOUTUBE-Hyprland-Playlist](https://youtube.com/playlist?list=PLDtGd5Fw5_GjXCznR0BzCJJDIQSZJRbxx&si=iaNjLulFdsZ6AV-t)
-
----
-
-## 🪧 ANNOUNCEMENT
-
-- This Repo does not contain Hyprland Dots or configs! Dotfiles can be checked here [`Hyprland-Dots`](https://github.com/JaKooLit/Hyprland-Dots/tree/Ubuntu-24.04-Dots)
-- Hyprland-Dots are constantly evolving. Check CHANGELOGS here [`Hyprland-Dots-Changelogs`](https://github.com/JaKooLit/Hyprland-Dots/wiki/Changelogs)
-- The wallpaper offered is from this [`REPO`](https://github.com/JaKooLit/Wallpaper-Bank)
+- role 标准布局：`tasks/` + `defaults/`（按需 `handlers/`、`vars/`）；playbook 级 `become: false`，root 任务在任务级 `become: true`
+- 用户级 systemd 服务用 `systemd:` 模块的 `scope: user`
+- 涉及外网的任务挂 `environment: "{{ proxy_env }}"`（`proxy` role 最先运行）
+- 幂等优先：`creates:` / 预检 guard / `replace` 精确匹配
+- 提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org/)（`feat:` / `fix:` / `docs:` / `chore:`）
 
 ---
 
-## ❇️ NVIDIA Drivers
+## 致谢
 
-- If you choose to configure NVIDIA, driver will be installed via `sudo ubuntu-drivers install`
-- If `nouveau` is installed, uninstall it first or DO NOT choose to configure NVIDIA
-- NVIDIA users, after installation, check [`THIS`](https://github.com/JaKooLit/Hyprland-Dots/wiki/Notes_to_remember#--for-nvidia-gpu-users)
-
-> [!IMPORTANT]
-> If you want to use nouveau driver, don't enable `install_nvidia`. The NVIDIA installer will blacklist nouveau.
-
----
-
-## ✨ Post-Installation
-
-- Press `SUPER H` for HINT or click the waybar HINT! button
-- Head over to [FAQ](https://github.com/JaKooLit/Hyprland-Dots/wiki/FAQ) and [TIPS](https://github.com/JaKooLit/Hyprland-Dots/wiki/TIPS)
-- If brightness doesn't work on laptop: `sudo chmod +s $(which brightnessctl)`
-
-### ZSH Configuration
-
-```bash
-chsh -s $(which zsh)
-zsh
-source ~/.zshrc
-```
-
-- Default theme: `agnosterzak` - change with `SUPER SHIFT O`
-- Or edit `~/.zshrc` and set `ZSH_THEME="desired theme"`
-
----
-
-## 📦 Packages Built from Source
-
-These packages will not be updated by apt and need manual updates:
-
-- swww [`LINK`](https://github.com/Horus645/swww)
-- rofi-wayland [`LINK`](https://github.com/lbonn/rofi)
-- wallust [`LINK`](https://codeberg.org/explosion-mental/wallust)
-- swappy [`LINK`](https://github.com/jtheoof/swappy)
-- nwg-look [`LINK`](https://github.com/nwg-piotr/nwg-look)
-- nwg-displays [`LINK`](https://github.com/nwg-piotr/nwg-displays)
-- Asus ROG asusctl [`LINK`](https://gitlab.com/asus-linux/asusctl) and supergfxctl [`LINK`](https://gitlab.com/asus-linux/supergfxctl)
-
-> [!TIP]
-> To update, re-run the playbook: `ansible-playbook playbook.yml -K --tags "build-tools"`
-
----
-
-## 🛎 Offline Installation
-
-1. First run with caching (default):
-   ```bash
-   ansible-playbook playbook.yml -K
-   ```
-
-2. For offline installation:
-   ```bash
-   ansible-playbook playbook.yml -K -e "offline_mode=true"
-   ```
-
-Cache directory: `~/.cache/hyprland-ansible/`
-
----
-
-> [!NOTE]
-> This script does not setup audio. Install pipewire: `sudo apt install -y pipewire`
-
----
-
-## 🛎 Debian and Ubuntu Hyprland Dots Updating Notes
-
-> [!IMPORTANT]
-> Some parts of KooL's Hyprland Dots are not compatible on Debian and Ubuntu. The dots are pulled from a specific branch.
-
----
-
-## 🙋 Support
-
-- For installation issues: open an issue on this repo
-- For Hyprland dots/configs: submit issue [`here`](https://github.com/JaKooLit/Hyprland-Dots/issues)
-
----
-
-## 👍 Credits
-
-- [`Hyprland`](https://hyprland.org/) - The awesome dynamic tiling compositor
-
-### 💖 Support
-
-- A Star on my Github repos would be nice 🌟
-- Subscribe to my [YouTube Channel](https://www.youtube.com/@Ja.KooLit)
-- [Ko-fi](https://ko-fi.com/jakoolit) or [Buy Me A Coffee](https://www.buymeacoffee.com/JaKooLit)
-
----
-
-[![Stargazers over time](https://starchart.cc/JaKooLit/Ubuntu-Hyprland.svg?variant=adaptive)](https://starchart.cc/JaKooLit/Ubuntu-Hyprland)
+桌面部分 fork 自 [JaKooLit/Ubuntu-Hyprland](https://github.com/JaKooLit/Ubuntu-Hyprland)，dotfiles 来自 [JaKooLit/Hyprland-Dots](https://github.com/JaKooLit/Hyprland-Dots)。
