@@ -51,7 +51,7 @@ cd roles/<role_name> && molecule test
 ### Playbooks（入口在 `playbooks/`，根目录没有 playbook.yml）
 
 - `playbooks/hyprland.yml` — 桌面环境：`proxy` → `00-prerequisites` → `01-hyprland-ppa` → `02-core-packages` → `03-fonts` → `04-build-tools` → 可选组件（`sddm`/`nvidia`/`gtk-themes`/`bluetooth`/`thunar`/`zsh`/`ags`/`dotfiles`/`fcitx5-rime-ice`/`volume-control`）→ `final-check`；pre_tasks 做 Ubuntu 24.04 / NVIDIA / 登录管理器检测
-- `playbooks/app.yml` — 桌面应用：`fcitx5-rime-ice`、`google-chrome`、`microsoft-edge`、`vscode`、`dbeaver`、`scc`、`jq`、`yq`、`fastfetch`、`docker`、`ai-balance`、`cherrystudio`、`obsidian`、`drawio`、`dida`、`wechat`、`feeluown`、`orca`、`voice-input` 等
+- `playbooks/app.yml` — 桌面应用：`fcitx5-rime-ice`、`google-chrome`、`microsoft-edge`、`vscode`、`dbeaver`、`scc`、`jq`、`yq`、`fastfetch`、`docker`、`ai-balance`、`cherrystudio`、`obsidian`、`drawio`、`openscad`、`dida`、`wechat`、`feeluown`、`orca`、`voice-input` 等
 
 ### 配置（`inventory/group_vars/all.yml`）
 

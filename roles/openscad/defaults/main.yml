@@ -1,0 +1,20 @@
+---
+# OpenSCAD role defaults（AppImage 方式安装，无需 root，可随时换版本回滚）
+# 正式版发布后：openscad_version 改如 "2026.11"，openscad_base_url 改为 "https://files.openscad.org"
+
+# 预览版(RC/快照)放在 files.openscad.org/rc/ 子目录
+openscad_base_url: "https://files.openscad.org/rc"
+openscad_version: "2026.11-RC1"
+
+# get_url 校验用 sha256（换版本时从 <url>.sha256 同步更新，置空则跳过校验）
+openscad_appimage_sha256: "da0af79fc39b76f6e754c91b9a361d2b91658ea5af4d938e23e060368ec929e3"
+
+# 安装位置（用户级）
+openscad_install_dir: "{{ ansible_user_dir }}/.local/lib/openscad"
+openscad_bin_link: "{{ ansible_user_dir }}/.local/bin/openscad"
+
+# AppImage 完整路径（版本化文件名，升级时新版本并行下载、旧版自动清理）
+openscad_appimage_dest: "{{ openscad_install_dir }}/OpenSCAD-{{ openscad_version }}-x86_64.AppImage"
+
+# 外网任务代理（默认直连；需要时用 -e @my-config.yml 提供 proxy_env 覆盖）
+proxy_env: {}

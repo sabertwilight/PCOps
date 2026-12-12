@@ -82,6 +82,9 @@
     - role: drawio
       tags: [app, diagram]
 
+    - role: openscad
+      tags: [app, openscad]
+
     - role: dida
       tags: [dida]
 

@@ -1,0 +1,108 @@
+---
+# OpenSCAD tasks — AppImage 安装（用户级，无 root；apt 依赖缺失时才提权）
+
+- name: Assert Ubuntu
+  ansible.builtin.assert:
+    that: ansible_distribution == "Ubuntu"
+    fail_msg: "openscad role 仅支持 Ubuntu（当前: {{ ansible_distribution }} {{ ansible_distribution_version }}）"
+    success_msg: "Ubuntu {{ ansible_distribution_version }} 检测通过"
+
+- name: Collect installed packages
+  ansible.builtin.package_facts:
+    manager: auto
+
+# Ubuntu 24.04 的 libfuse2 改名为 libfuse2t64；已装则不触发 become
+- name: Install AppImage FUSE runtime
+  ansible.builtin.apt:
+    name: libfuse2t64
+    state: present
+  become: true
+  when: "'libfuse2t64' not in ansible_facts.packages"
+
+- name: Create user directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - "{{ openscad_install_dir }}"
+    - "{{ ansible_user_dir }}/.local/bin"
+    - "{{ ansible_user_dir }}/.local/share/applications"
+    - "{{ ansible_user_dir }}/.local/share/icons/hicolor/256x256/apps"
+
+- name: Download OpenSCAD AppImage
+  ansible.builtin.get_url:
+    url: "{{ openscad_base_url }}/OpenSCAD-{{ openscad_version }}-x86_64.AppImage"
+    dest: "{{ openscad_appimage_dest }}"
+    mode: '0755'
+    timeout: 300
+    checksum: "{{ ('sha256:' ~ openscad_appimage_sha256) if openscad_appimage_sha256 | length > 0 else omit }}"
+  environment: "{{ proxy_env }}"
+
+# AppImage 自带 --appimage-extract，无需 FUSE；只抽图标，用完即删
+# 守卫放在最终产物（用户图标）上，squashfs-root 每轮都会被清理，不能做 creates 依据
+- name: Check for installed OpenSCAD icon
+  ansible.builtin.stat:
+    path: "{{ ansible_user_dir }}/.local/share/icons/hicolor/256x256/apps/openscad.png"
+  register: openscad_icon_installed
+
+- name: Extract OpenSCAD icon from AppImage
+  ansible.builtin.command:
+    cmd: "{{ openscad_appimage_dest }} --appimage-extract usr/share/icons/hicolor/256x256/apps/openscad.png"
+    chdir: "{{ openscad_install_dir }}"
+    creates: "{{ openscad_install_dir }}/squashfs-root/usr/share/icons/hicolor/256x256/apps/openscad.png"
+  when: not openscad_icon_installed.stat.exists
+
+- name: Install icon to user hicolor theme
+  ansible.builtin.copy:
+    src: "{{ openscad_install_dir }}/squashfs-root/usr/share/icons/hicolor/256x256/apps/openscad.png"
+    dest: "{{ ansible_user_dir }}/.local/share/icons/hicolor/256x256/apps/openscad.png"
+    mode: '0644'
+    remote_src: true
+  when: not openscad_icon_installed.stat.exists
+
+- name: Clean up extraction directory
+  ansible.builtin.file:
+    path: "{{ openscad_install_dir }}/squashfs-root"
+    state: absent
+
+- name: Install desktop entry
+  ansible.builtin.template:
+    src: openscad.desktop.j2
+    dest: "{{ ansible_user_dir }}/.local/share/applications/openscad.desktop"
+    mode: '0644'
+
+- name: Symlink openscad command to AppImage
+  ansible.builtin.file:
+    src: "{{ openscad_appimage_dest }}"
+    dest: "{{ openscad_bin_link }}"
+    state: link
+    force: true
+
+- name: Find old OpenSCAD AppImages
+  ansible.builtin.find:
+    paths: "{{ openscad_install_dir }}"
+    patterns: "OpenSCAD-*.AppImage"
+  register: openscad_appimages_found
+
+- name: Remove old OpenSCAD AppImages
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ openscad_appimages_found.files }}"
+  when: item.path != openscad_appimage_dest
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Refresh user desktop database
+  ansible.builtin.command:
+    cmd: update-desktop-database "{{ ansible_user_dir }}/.local/share/applications"
+    removes: "{{ ansible_user_dir }}/.local/share/applications/openscad.desktop"
+  changed_when: false
+  failed_when: false
+
+- name: Display OpenSCAD installation info
+  ansible.builtin.debug:
+    msg: >-
+      OpenSCAD {{ openscad_version }} installed:
+      {{ openscad_bin_link }} ({{ openscad_appimage_dest }})
