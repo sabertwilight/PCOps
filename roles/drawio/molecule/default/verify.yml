@@ -3,16 +3,31 @@
   hosts: all
   gather_facts: true
   tasks:
+    - name: Include role defaults for the pinned version
+      ansible.builtin.include_vars:
+        file: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/defaults/main.yml"
+        name: drawio_defaults
+
+    - name: Gather package facts (Linux)
+      ansible.builtin.package_facts:
+        manager: apt
+      when: ansible_system == "Linux"
+
     - name: Check Draw.io binary exists (Linux)
       ansible.builtin.stat:
         path: /usr/bin/drawio
       register: drawio_binary
       when: ansible_system == "Linux"
 
-    - name: Assert Draw.io binary exists (Linux)
+    - name: Assert Draw.io binary and version (Linux)
       ansible.builtin.assert:
         that:
           - drawio_binary.stat.exists
-        fail_msg: "Draw.io binary not found at /usr/bin/drawio"
-        success_msg: "Draw.io binary exists"
+          - "'draw.io' in ansible_facts.packages"
+          - ansible_facts.packages['draw.io'][0].version == drawio_defaults.drawio_version
+        fail_msg: >-
+          Draw.io check failed: binary={{ drawio_binary.stat.exists | default(false) }},
+          installed={{ ansible_facts.packages['draw.io'][0].version | default('none') }},
+          expected={{ drawio_defaults.drawio_version }}
+        success_msg: "Draw.io {{ drawio_defaults.drawio_version }} installed"
       when: ansible_system == "Linux"

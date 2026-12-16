@@ -11,6 +11,11 @@
   register: drawio_binary_macos
   when: ansible_system == "Darwin"
 
+- name: Gather installed package facts
+  ansible.builtin.package_facts:
+    manager: apt
+  when: ansible_system == "Linux"
+
 - name: Set proxy environment
   set_fact:
     drawio_proxy_env:
@@ -18,17 +23,61 @@
       https_proxy: "{{ proxy_https }}"
   when: configure_proxy | default(false)
 
+- name: Resolve installed Draw.io version (Linux)
+  ansible.builtin.set_fact:
+    drawio_current_version: "{{ ansible_facts.packages['draw.io'][0].version }}"
+  when:
+    - ansible_system == "Linux"
+    - drawio_binary_linux.stat.exists
+    - "'draw.io' in ansible_facts.packages"
+
+- name: Resolve installed Draw.io version (macOS)
+  ansible.builtin.command:
+    cmd: /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/draw.io.app/Contents/Info.plist
+  register: drawio_version_macos
+  changed_when: false
+  failed_when: false
+  when:
+    - ansible_system == "Darwin"
+    - drawio_binary_macos.stat.exists
+
+- name: Fallback installed Draw.io version (macOS)
+  ansible.builtin.set_fact:
+    drawio_current_version: "{{ drawio_version_macos.stdout | trim }}"
+  when:
+    - ansible_system == "Darwin"
+    - drawio_version_macos.rc | default(1) == 0
+
+- name: Default installed Draw.io version when unknown
+  ansible.builtin.set_fact:
+    drawio_current_version: ""
+  when: drawio_current_version is not defined
+
+- name: Display Draw.io version status
+  ansible.builtin.debug:
+    msg: "Installed: {{ drawio_current_version if drawio_current_version | length > 0 else 'none' }}, Target: {{ drawio_version }}"
+  changed_when: false
+
 - name: Install Draw.io (Ubuntu/Debian)
   when:
     - ansible_system == "Linux"
     - ansible_os_family == "Debian"
-    - not drawio_binary_linux.stat.exists
+    - drawio_current_version != drawio_version
   block:
     - name: Download Draw.io deb package
+      # 先下载再卸旧版：下载失败时保留可用旧版本
       ansible.builtin.command:
         cmd: curl -fsSL https://github.com/jgraph/drawio-desktop/releases/download/v{{ drawio_version }}/drawio-amd64-{{ drawio_version }}.deb -o /tmp/drawio.deb
       environment: "{{ drawio_proxy_env | default({}) }}"
       changed_when: true
+
+    - name: Remove mismatched Draw.io package
+      # apt 装 .deb 不支持降级，版本不一致时先卸载再装目标版本
+      ansible.builtin.apt:
+        name: draw.io
+        state: absent
+      become: true
+      when: drawio_binary_linux.stat.exists
 
     - name: Install Draw.io deb package
       ansible.builtin.apt:
@@ -42,21 +91,32 @@
         path: /tmp/drawio.deb
         state: absent
 
-- name: Install Draw.io (macOS)
+- name: Install or upgrade Draw.io (macOS)
   when:
     - ansible_system == "Darwin"
-    - not drawio_binary_macos.stat.exists
+    - drawio_current_version != drawio_version
   block:
     - name: Check if Homebrew is installed
       ansible.builtin.stat:
         path: /opt/homebrew/bin/brew
       register: homebrew_check
 
-    - name: Install Draw.io via Homebrew cask
+    - name: Upgrade Draw.io via Homebrew cask (already installed)
+      ansible.builtin.command:
+        cmd: /opt/homebrew/bin/brew upgrade --cask drawio
+      environment: "{{ drawio_proxy_env | default({}) }}"
+      when:
+        - homebrew_check.stat.exists
+        - drawio_binary_macos.stat.exists
+      changed_when: true
+
+    - name: Install Draw.io via Homebrew cask (not installed)
       ansible.builtin.command:
         cmd: /opt/homebrew/bin/brew install --cask drawio
       environment: "{{ drawio_proxy_env | default({}) }}"
-      when: homebrew_check.stat.exists
+      when:
+        - homebrew_check.stat.exists
+        - not drawio_binary_macos.stat.exists
       changed_when: true
 
 - name: Verify Draw.io installation (Linux)
@@ -71,12 +131,22 @@
   register: drawio_verify_macos
   when: ansible_system == "Darwin"
 
-- name: Assert Draw.io is installed (Linux)
+- name: Re-gather package facts for version verification
+  ansible.builtin.package_facts:
+    manager: apt
+  when: ansible_system == "Linux"
+
+- name: Assert Draw.io binary and version match (Linux)
   ansible.builtin.assert:
     that:
       - drawio_verify_linux.stat.exists
-    fail_msg: "Draw.io binary not found at /usr/bin/drawio"
-    success_msg: "Draw.io installed successfully"
+      - "'draw.io' in ansible_facts.packages"
+      - ansible_facts.packages['draw.io'][0].version == drawio_version
+    fail_msg: >-
+      Draw.io check failed: binary={{ drawio_verify_linux.stat.exists | default(false) }},
+      installed={{ ansible_facts.packages['draw.io'][0].version | default('none') }},
+      expected={{ drawio_version }}
+    success_msg: "Draw.io {{ drawio_version }} installed successfully"
   when: ansible_system == "Linux"
 
 - name: Assert Draw.io is installed (macOS)
