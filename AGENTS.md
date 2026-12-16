@@ -80,6 +80,7 @@ role 长文档放 `roles/<name>/docs/`，与 role 一起维护；`docs/`（仓�
 - `roles/voice-input/docs/Agent语音输入与输出端解决方案.md` — **语音输入已部署定型**（fcitx5-vinput + 豆包语音官方 ASR），含 Resource ID、鉴权改造、费用与排障；改语音相关 role 前必读
 - `roles/fcitx5-rime-ice/docs/ubuntu输入法架构与rime维护.md` — 输入法框架/协议/Rime 引擎架构 + 备选词精确性手段与词库升级（`playbooks/ime-update.yml`）维护手册；改 fcitx5 相关 role 前可读
 - `roles/orca/docs/orca远程连接指南.md` — Orca server/client 远程接入拓扑（Sakurafrp SSH 隧道 + pairing）、常驻与内存上限、实测排障表；改 `orca` role 或远程连接前必读
+- `roles/bambu-print/README.md` — A1 mini 远程打印桥：BambuStudio CLI 无头切片（`--slice/--export-3mf`）+ FTPS/MQTT 上传开打，`bambu-send` (Oxygen) → `bambu-print` (Europa) 工作流与排障
 - 各 role 下 `2026-*-design.md` / `2026-*-plan.md` 是该 role 当时的设计/实施记录（原 `docs/superpowers/`）
 - `docs/design.md` / `docs/data-disk.md` / `docs/linux-desktop-essentials.md` / `docs/2026-06-04-version-pinning-design.md` — 通用设计笔记
 
