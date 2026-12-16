@@ -85,6 +85,10 @@
     - role: openscad
       tags: [app, openscad]
 
+    - role: bambu-print
+      when: install_bambu_print | default(true)
+      tags: [app, bambu-print]
+
     - role: dida
       tags: [dida]
 

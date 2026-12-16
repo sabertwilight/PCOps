@@ -34,6 +34,9 @@ install_volume_control: true        # WirePlumber 每应用音量控制
 install_orca: true                    # Orca agent 舰队 IDE
 install_orca_serve: true              # Orca 远程 server 常驻服务 (orca-ide serve)
 
+# Bambu Lab A1 mini 远程打印（A 方案：本地建模/切片 → rsync Europa → LAN 打印）
+install_bambu_print: true             # 装 bambu-send（办公机）/ bambu-print 桥（Europa）+ BambuStudio flatpak
+
 # ===========================================
 # 版本标签 (可覆盖)
 # ===========================================
