@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# bambu-print launcher — 用 rol 专属 venv 调用 bambu_print.py
+exec "{{ bambu_print_venv_dir }}/bin/python" "{{ bambu_print_share_dir }}/bambu_print.py" "$@"

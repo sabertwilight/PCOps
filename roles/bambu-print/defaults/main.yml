@@ -1,0 +1,28 @@
+---
+# bambu-print: Bambu Lab A1 mini LAN 远程打印桥（切片 + FTPS 上传 + MQTT 启动）
+#
+# - Oxygen（办公室）：装 bambu-send + BambuStudio GUI；模型 rsync 到 Europa 后远程触发
+# - Europa（家里）：装 bambu-print（venv + bambulabs_api），直连 10.0.0.0/24 的 A1 mini
+#
+# 打印机需处于 LAN Only Mode（A1 mini 屏幕：设置 > WLAN）；最近固件还需开启 Developer Mode
+# 才接受第三方 MQTT 打印命令。Access Code 从 BambuStudio 的 BambuStudio.conf 自动读取，不落仓库。
+
+bambu_print_install_studio_flatpak: true
+bambu_print_flatpak_app: com.bambulab.BambuStudio
+bambu_print_studio_config_dir: "{{ ansible_user_dir }}/.var/app/{{ bambu_print_flatpak_app }}/config/BambuStudio"
+
+# 只有这些主机装 print bridge（能直连打印机局域网的那台）
+bambu_print_bridge_hosts:
+  - Europa
+bambu_print_is_bridge: "{{ ansible_hostname in bambu_print_bridge_hosts }}"
+
+bambu_print_ip: "10.0.0.231"
+bambu_print_python_package: bambulabs-api==2.6.6
+bambu_print_share_dir: "{{ ansible_user_dir }}/.local/share/bambu-print"
+bambu_print_venv_dir: "{{ bambu_print_share_dir }}/venv"
+bambu_print_bin_dir: "{{ ansible_user_dir }}/.local/bin"
+bambu_print_config_dir: "{{ ansible_user_dir }}/.config/bambu-print"
+
+# Oxygen -> Europa 远程投递目标
+bambu_print_remote_host: Europa
+bambu_print_remote_inbox: "~/bambu-print/inbox"

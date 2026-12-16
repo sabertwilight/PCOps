@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# bambu-send — 把模型投递到家里 Europa 的 bambu-print 并触发切片+打印
+#
+# 用法：
+#   bambu-send model.stl                 # 切片 + 上传 + 开始打印
+#   bambu-send model.gcode.3mf           # 已切片则跳过切片，直接上传+打印
+#   bambu-send model.stl --upload-only   # 只切片+上传（到打印机但不开打）
+#   bambu-send model.stl --plate 2       # 多盘项目指定第 2 盘
+#   bambu-send model.stl --process "0.12mm Fine @BBL A1M"
+#   bambu-send model.stl --force         # 打印机忙时仍发送（一般不用）
+#
+# 也可直接：ssh Europa '~/.local/bin/bambu-print status'
+set -euo pipefail
+
+REMOTE_HOST="${BAMBU_PRINT_REMOTE_HOST:-Europa}"
+# 相对远端 home 的路径；不用 ~，避免被转义后不展开
+REMOTE_INBOX="${BAMBU_PRINT_REMOTE_INBOX:-bambu-print/inbox}"
+
+usage() {
+  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+if [[ $# -lt 1 || "$1" == "-h" || "$1" == "--help" ]]; then
+  usage
+  exit 0
+fi
+
+file="$1"
+shift
+if [[ ! -f "$file" ]]; then
+  echo "bambu-send: 文件不存在: $file" >&2
+  exit 2
+fi
+if ! command -v rsync >/dev/null 2>&1; then
+  echo "bambu-send: 需要 rsync" >&2
+  exit 2
+fi
+
+base="$(basename -- "$file")"
+remote_path="$REMOTE_INBOX/$base"
+
+ssh -o BatchMode=yes "$REMOTE_HOST" "mkdir -p $(printf '%q' "$REMOTE_INBOX")"
+rsync -az -s --partial -e "ssh -o BatchMode=yes" -- "$file" "$REMOTE_HOST:$REMOTE_INBOX/"
+
+# 远端参数逐个转义，防止模型路径/预设名带空格或引号时被 shell 拆开
+remote_cmd='$HOME/.local/bin/bambu-print send '"$(printf '%q' "$remote_path")"
+for arg in "$@"; do
+  remote_cmd+=" $(printf '%q' "$arg")"
+done
+
+exec ssh -o BatchMode=yes "$REMOTE_HOST" "$remote_cmd"
