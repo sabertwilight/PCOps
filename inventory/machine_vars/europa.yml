@@ -1,0 +1,9 @@
+# Europa 档案 — 本地代理已下线，透明流量走 QNAS 旁路由 (10.0.0.200)，本机零代理配置
+machine: europa
+proxy_mode: transparent
+configure_proxy: false
+proxy_http: ""
+proxy_https: ""
+proxy_all: ""
+apt_proxy_http: ""
+apt_proxy_https: ""

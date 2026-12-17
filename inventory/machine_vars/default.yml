@@ -1,0 +1,11 @@
+# 回落档案 — hostname 未匹配到已知机器时生效：安全空值（直连，不写任何代理）。
+# 新机器接入：复制本文件为 inventory/machine_vars/<hostname>.yml（hostname 原样或小写），
+# 按 proxy_mode: local(本机代理端点) | transparent(旁路由透明代理) | none 填写端点。
+machine: unknown
+proxy_mode: none
+configure_proxy: false
+proxy_http: ""
+proxy_https: ""
+proxy_all: ""
+apt_proxy_http: ""
+apt_proxy_https: ""

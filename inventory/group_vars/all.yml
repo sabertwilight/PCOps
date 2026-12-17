@@ -101,20 +101,17 @@ nvidia_detected: false
 login_manager_detected: false
 
 # ===========================================
-# 代理配置 (中国大陆用户需要配置)
+# 代理配置 — 各机器真实值在 inventory/machine_vars/<hostname>.yml
+# 这里只放未匹配档案时的安全回落：不配置任何代理（显式失败优于错误成功）
+# proxy_mode: local(本机代理端点) | transparent(旁路由透明代理) | none
 # ===========================================
-# 启用代理配置
-configure_proxy: true
-
-# apt 代理配置 (会写入 /etc/apt/apt.conf.d/95proxies)
-apt_proxy_http: "http://127.0.0.1:7890"
-apt_proxy_https: "http://127.0.0.1:7890"
-
-# 环境变量代理 (用于 git, curl, npm, cargo 等)
-# 留空则自动从环境变量读取
-proxy_http: "http://127.0.0.1:7890"
-proxy_https: "http://127.0.0.1:7890"
-proxy_all: "socks5://127.0.0.1:7890"
+configure_proxy: false
+proxy_mode: none
+proxy_http: ""
+proxy_https: ""
+proxy_all: ""
+apt_proxy_http: ""
+apt_proxy_https: ""
 
 # ===========================================
 # 音量控制 - 每应用音量默认值

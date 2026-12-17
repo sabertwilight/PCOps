@@ -1,6 +1,11 @@
 ---
 # proxy role tasks
-# 配置代理环境变量和 apt 代理
+# 机器代理事实中枢：
+#   档案来源 = playbook pre_tasks 按 hostname 加载的 inventory/machine_vars/<hostname>.yml
+#   proxy_mode: local(本机代理端点) | transparent(旁路由透明代理，本机零配置) | none
+# 输出：final_* facts、proxy_env dict；local 模式做端点 TCP 预检（fail-fast）
+# 注意：transparent/none 模式刻意无视 shell 里已导出的 *_PROXY 环境变量，
+#       防止操作员 shell 的代理设置污染透明代理机器（如 Europa）
 
 - name: Detect proxy from environment variables
   set_fact:
@@ -9,20 +14,58 @@
     detected_all_proxy: "{{ lookup('env', 'ALL_PROXY') | default(lookup('env', 'all_proxy'), true) | default('', true) }}"
   tags: always
 
-- name: Set proxy facts from config or environment
+- name: Set proxy facts from profile or environment (local mode)
   set_fact:
     final_http_proxy: "{{ proxy_http if proxy_http else detected_http_proxy }}"
     final_https_proxy: "{{ proxy_https if proxy_https else detected_https_proxy }}"
     final_all_proxy: "{{ proxy_all if proxy_all else detected_all_proxy }}"
+  when: proxy_mode | default('none') == 'local'
+  tags: always
+
+- name: Clear proxy facts (transparent/none mode)
+  set_fact:
+    final_http_proxy: ""
+    final_https_proxy: ""
+    final_all_proxy: ""
+  when: proxy_mode | default('none') != 'local'
   tags: always
 
 - name: Display proxy configuration
   debug:
     msg: |
-      Proxy Configuration:
+      Proxy Configuration (machine={{ machine | default('unknown') }}, mode={{ proxy_mode | default('none') }}):
         HTTP_PROXY: {{ final_http_proxy | default('(not set)', true) }}
         HTTPS_PROXY: {{ final_https_proxy | default('(not set)', true) }}
         ALL_PROXY: {{ final_all_proxy | default('(not set)', true) }}
+  tags: always
+
+# ===========================================
+# local 模式端点预检：5 秒 TCP 不通即 fail-fast，
+# 避免故障深埋到后续 role 的下载任务里
+# ===========================================
+- name: Proxy preflight (local mode)
+  when:
+    - proxy_mode | default('none') == 'local'
+    - final_http_proxy | default('') | length > 0
+  block:
+    - name: Parse proxy endpoint host and port
+      set_fact:
+        proxy_probe_target: "{{ final_http_proxy | regex_replace('^[a-zA-Z][a-zA-Z0-9+.-]*://', '') }}"
+
+    - name: Probe proxy endpoint TCP reachability
+      ansible.builtin.wait_for:
+        host: "{{ proxy_probe_target | split(':') | first }}"
+        port: "{{ proxy_probe_target | split(':') | last | int }}"
+        timeout: 5
+        connect_timeout: 3
+  rescue:
+    - name: Fail with actionable message
+      ansible.builtin.fail:
+        msg: >-
+          代理预检失败: {{ final_http_proxy }} 的
+          {{ (proxy_probe_target | default(':')) | split(':') | first }}:{{ (proxy_probe_target | default(':')) | split(':') | last }}
+          5 秒内不可达。请确认本机代理服务已启动，
+          或修正 inventory/machine_vars/{{ ansible_hostname | lower }}.yml 的 proxy_mode / proxy_http。
   tags: always
 
 # ===========================================

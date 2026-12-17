@@ -14,6 +14,25 @@
   gather_facts: true
 
   pre_tasks:
+    - name: Load machine profile (inventory/machine_vars)
+      ansible.builtin.include_vars:
+        file: "{{ lookup('ansible.builtin.first_found', profile_params) }}"
+      vars:
+        profile_params:
+          files:
+            - "{{ ansible_hostname }}.yml"
+            - "{{ ansible_hostname | lower }}.yml"
+            - default.yml
+          paths:
+            - "{{ playbook_dir }}/../inventory/machine_vars"
+            - inventory/machine_vars
+      tags: always
+
+    - name: Display machine profile
+      debug:
+        msg: "Machine profile: {{ machine | default('unknown') }} (proxy_mode={{ proxy_mode | default('none') }})"
+      tags: always
+
     - name: Check Ubuntu 24.04 requirement
       ansible.builtin.fail:
         msg: "This playbook only runs on Ubuntu 24.04"

@@ -27,7 +27,8 @@ ansible-playbook playbooks/app.yml -K -e "@my-config.yml" --tags voice
 
 - 通用覆盖：`-e "@my-config.yml"`（放仓库根目录）
 - **密钥只走 `my-config.yml`**：它与 `*-config.yml` 已被 `.gitignore` 忽略；不要把 API Key 写进 `inventory/` 或 role，也不要引入 ansible-vault
-- `inventory/group_vars/all.yml` 只放非敏感开关与版本号
+- `inventory/group_vars/all.yml` 只放非敏感开关与版本号与安全空回落
+- 机器档案：`inventory/machine_vars/<hostname>.yml`（hostname 原样与小写都尝试，`default.yml` 回落）——机器差异的唯一事实源：`proxy_mode`（`local` 本机代理端点 / `transparent` 旁路由透明代理 / `none`）、代理端点、apt 代理、主机级开关；playbook `pre_tasks` 按 `ansible_hostname` 自动加载，先于一切 role
 
 ### 其他命令
 
@@ -58,7 +59,7 @@ cd roles/<role_name> && molecule test
 - 可选组件开关：`install_nvidia`、`install_sddm`、`install_ags`、`install_dotfiles`、`install_fcitx5_rime_ice`、`install_voice_input`（需 API Key，缺失时 role 会 fail-fast 并提示控制台开通步骤）、`install_volume_control`、`install_orca`、`install_orca_serve`（默认 true；远程接入见 `roles/orca/docs/orca远程连接指南.md`）等
 - 版本标签：`ags_version`、`swww_version`、`wallust_version` 等（可用 `-e` 覆盖）
 - 构建与缓存：`build_dir`、`cache_dir`、`offline_mode`、`use_cache`
-- 代理（中国大陆用户）：`configure_proxy` + `proxy_http/proxy_https/proxy_all`；`proxy` role 总是最先运行并构建全局 `proxy_env`，**role 里所有外网任务都应挂 `environment: "{{ proxy_env }}"`**
+- 代理（中国大陆用户）：代理值只在 `inventory/machine_vars/<hostname>.yml` 配置；group_vars 只放安全空回落。`proxy` role 最先运行并构建全局 `proxy_env`，**role 里所有外网任务都应挂 `environment: "{{ proxy_env }}"`**；`local` 模式先做端点 TCP 预检（不通即 fail-fast），`transparent`/`none` 刻意无视 shell 的 `*_PROXY` 环境变量
 
 ### Role 编写约定
 

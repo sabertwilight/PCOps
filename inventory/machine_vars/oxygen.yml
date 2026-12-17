@@ -1,0 +1,9 @@
+# Oxygen 档案 — 本机 clash 监听 127.0.0.1:7890，apt/git/环境代理全走本机
+machine: oxygen
+proxy_mode: local
+configure_proxy: true
+proxy_http: "http://127.0.0.1:7890"
+proxy_https: "http://127.0.0.1:7890"
+proxy_all: "socks5://127.0.0.1:7890"
+apt_proxy_http: "http://127.0.0.1:7890"
+apt_proxy_https: "http://127.0.0.1:7890"
