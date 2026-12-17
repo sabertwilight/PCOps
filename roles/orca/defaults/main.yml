@@ -26,6 +26,12 @@ orca_serve_unit: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve.service
 # 改端口/监听地址只需改上面两个变量，role 会重写这一行，不必重装 unit
 orca_serve_exec_start: "{{ orca_serve_command }} serve --supervise --no-pairing --bind {{ orca_serve_bind }} --port {{ orca_serve_port }}"
 
+# ExecStartPre：等 wayland socket 就绪再拉 UI。logout→login 切换期 serve 自动重启
+# 可能赶在 compositor 之前（2026-12-17 实测早 7 秒），窗口建不出还握死单例锁；
+# 无图形会话时 WAYLAND_DISPLAY 为空直接放行，不拖慢 headless/开机自启
+orca_serve_exec_start_pre: >-
+  /bin/sh -c 'i=0; while [ -n "$WAYLAND_DISPLAY" ] && [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && [ "$i" -lt 60 ]; do sleep 1; i=$((i+1)); done; sleep 2'
+
 # role 钉住的 Environment 行（installer 只写 PATH 与 ORCA_USER_DATA_PATH）
 # 每项是一条 Environment= 赋值；regexp 取第一个 '=' 之前的键名
 orca_serve_env:

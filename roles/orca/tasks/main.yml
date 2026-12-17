@@ -125,6 +125,17 @@
         regexp: '^ExecStart='
       notify: Restart orca serve
 
+    # 登录切换竞态（2026-12-17 实测）：logout 杀掉旧会话后 serve 自动重启，UI
+    # 赶在 compositor 之前起来（早 7 秒），显示初始化失败后窗口建不出来，但握着
+    # 单例锁，点桌面图标只会转发给无窗实例。等 wayland socket 就绪再启动；
+    # 无图形会话（开机未登录）时 WAYLAND_DISPLAY 为空直接放行，不拖慢 headless
+    - name: Pin orca serve ExecStartPre display wait
+      ansible.builtin.lineinfile:
+        path: "{{ orca_serve_unit }}"
+        line: "ExecStartPre={{ orca_serve_exec_start_pre }}"
+        regexp: '^ExecStartPre='
+      notify: Restart orca serve
+
     - name: Pin orca serve environment
       ansible.builtin.lineinfile:
         path: "{{ orca_serve_unit }}"

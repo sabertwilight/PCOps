@@ -32,6 +32,7 @@ role 做的事（对应 `roles/orca/tasks/main.yml` 的 serve block）：
 |---|---|
 | systemd user 服务 | `/usr/bin/orca-ide serve service install --port 6768 --bind 127.0.0.1 --command /usr/bin/orca-ide`（仅 unit 不存在时；跑 `orca serve --supervise --no-pairing`） |
 | ExecStart | role 整行钉住：`/usr/bin/orca-ide serve --supervise --no-pairing --bind 127.0.0.1 --port 6768`（改端口/地址只重写这一行，不重装 unit） |
+| ExecStartPre | 等 wayland socket 就绪再拉 UI（最长 60s，就绪后停留 2s 让 import-environment/模拟器落定）；无图形会话时不等待。防 logout→login 竞态：UI 赶在 compositor 前启动会窗口建不出且握死单例锁，表现为点桌面图标打不开（2026-12-17 实测） |
 | 监听范围 | `--bind 127.0.0.1`（`orca_serve_bind`） |
 | 终端内存上限 | `ORCA_TERMINAL_MEMORY_MAX=16G`（每终端独立 systemd user scope） |
 | 其他 Environment | `ORCA_SERVE_GPU=1`、`ELECTRON_OZONE_PLATFORM_HINT=wayland`、`GTK_IM_MODULE/QT_IM_MODULE/XMODIFIERS=fcitx`（`orca_serve_env`） |
@@ -42,6 +43,7 @@ role 做的事（对应 `roles/orca/tasks/main.yml` 的 serve block）：
 ```bash
 /usr/bin/orca-ide serve service install --port 6768 --bind 127.0.0.1 --command /usr/bin/orca-ide
 # 然后编辑 ~/.config/systemd/user/orca-serve.service：
+#   ExecStartPre=/bin/sh -c 'i=0; while [ -n "$WAYLAND_DISPLAY" ] && [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && [ "$i" -lt 60 ]; do sleep 1; i=$((i+1)); done; sleep 2'
 #   ExecStart=/usr/bin/orca-ide serve --supervise --no-pairing --bind 127.0.0.1 --port 6768
 #   Environment=ORCA_TERMINAL_MEMORY_MAX=16G
 #   Environment=ORCA_SERVE_GPU=1
