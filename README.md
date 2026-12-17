@@ -80,6 +80,18 @@ proxy_http: "http://127.0.0.1:7890"
 - `group_vars/all.yml` 只放安全空回落——不带 `-e` 覆盖也不会把错误端点写进 apt/git
 - 新机器接入：复制 `default.yml` 为 `<hostname>.yml` 填一次即可
 
+### 全新机器 Bootstrap
+
+1. 装 Ansible（见前置条件）、配好 GitHub SSH key
+2. `git clone` 本仓；核对 `hostname` 输出 —— 机器档案按它匹配（原样或小写）
+3. `cp inventory/machine_vars/default.yml inventory/machine_vars/<hostname>.yml`，按三态填代理端点
+4. 需要 API Key 的功能：写 `my-config.yml`（仓库根，已 gitignore）
+5. `ansible-playbook playbooks/hyprland.yml -K` → `ansible-playbook playbooks/app.yml -K`
+6. chezmoi 个性化：`chezmoi init sabertwilight/dotfiles && chezmoi apply`（**age 私钥须先手动带到 `~/.config/chezmoi/key.txt`**，否则密文解不开）
+7. M1BP（macOS）：跳过 hyprland.yml，直接 `app.yml`（role 内置 Darwin 分支走 brew）+ chezmoi（`.chezmoiignore` 自动丢掉 Linux 桌面树，只装 zsh/agent 层）
+
+顺序必须是先 PCOps 后 chezmoi：KooL `copy.sh` 会整体覆写 `~/.config`，chezmoi 最后落地个人层并接管 waybar 符号链接（`run_once_after_30-waybar-alan-symlink.sh`）。
+
 ### 干跑与检查
 
 ```bash
@@ -108,23 +120,52 @@ scripts/uninstall.sh  # 引导式卸载
 
 ---
 
-## 常用开关
+## 配置参数与功能
+
+功能开关（`inventory/group_vars/all.yml`；机器差异覆盖放 `machine_vars/<hostname>.yml`）：
 
 | 开关 | 默认 | 说明 |
 |---|---|---|
 | `install_nvidia` | `false` | NVIDIA 驱动配置（会 blacklist nouveau） |
-| `install_sddm` | `true` | SDDM 登录管理器 |
+| `install_gtk_themes` | `true` | GTK 主题与图标 |
+| `install_sddm` / `install_sddm_theme` | `true` | SDDM 登录管理器与主题 |
+| `install_bluetooth` | `true` | 蓝牙配置 |
+| `install_thunar` / `install_thunar_default` | `true` | Thunar 文件管理器（+ 设为默认） |
 | `install_ags` | `true` | AGS 桌面概览 |
-| `install_dotfiles` | `true` | KooL Hyprland dotfiles |
+| `install_dotfiles` | `true` | KooL Hyprland dotfiles（copy.sh） |
+| `install_zsh` | `true` | Zsh + Oh-My-Zsh |
+| `install_pokemon_scripts` | `true` | Pokemon 彩色脚本 |
+| `install_nwg_look` | `true` | nwg-look GTK 主题工具 |
+| `install_rog` | `false` | ASUS ROG 笔记本工具 |
 | `install_fcitx5_rime_ice` | `true` | fcitx5 + rime-ice 雾凇拼音 |
 | `install_voice_input` | `true` | fcitx5-vinput + 豆包语音 ASR（需 API Key，缺失时 fail-fast 提示开通步骤） |
 | `install_volume_control` | `true` | WirePlumber 每应用音量控制 |
 | `install_feeluown` | `true` | feeluown 音乐播放器 |
-| `install_orca` | `true` | Orca agent 舰队 IDE |
-| `install_orca_serve` | `true` | Orca 远程 server 常驻服务（`orca-ide serve`） |
-| `install_ssh_intranet_tunnel` | `false` | 任意 SSH 端点 → SOCKS5 内网访问 |
+| `install_orca` / `install_orca_serve` | `true` | Orca agent 舰队 IDE / 远程 server 常驻服务 |
+| `install_bambu_print` | `true` | Bambu A1 mini 远程打印桥（bambu-send → bambu-print） |
+| `install_yq` / `install_jq` | `true` | yq / jq 处理器 |
+| `install_ssh_intranet_tunnel` | `true` | SSH 端点 → SOCKS5 内网访问 |
+| `install_wireguard_client` | `false` | WireGuard 客户端（wg0） |
 | `configure_proxy` | `false` | 仅 gate apt/git 代理落盘；代理端点与模式在机器档案中定义 |
-| `offline_mode` / `use_cache` | `false` / `true` | 离线安装与缓存策略 |
+| `offline_mode` / `use_cache` | `false` / `true` | 离线安装与缓存策略（`cache_dir` 默认 `~/.cache/hyprland-ansible/`） |
+
+版本覆盖（`-e` 可改）：`ags_version`、`swww_version`、`rofi_wayland_version`、`nwg_look_version`、`nwg_displays_version`、`swappy_version`、`wallust_version`、`yq_version`、`jq_version`、`feeluown_version`。
+
+功能入口按 tag 选择：`app.yml`（`ai ai-balance app bambu-print chat database dev diagram dida docker fastfetch fcitx filezilla firefox ime-update kind kubectl music notes openscad orca proxy rime scc ssh-intranet util voice`）、`hyprland.yml`（`core nvidia sddm dotfiles zsh gtk themes bluetooth thunar ags fcitx volume proxy` 等）。完整清单用 `--list-tags` 查看。
+
+> 权威参数源是 `inventory/group_vars/all.yml` 与 `inventory/machine_vars/`；本表为导览。
+
+## 与 chezmoi dotfiles 的分工
+
+| 域 | 归属 |
+|---|---|
+| 系统级安装：包 / 驱动 / 服务 / 应用二进制、systemd 单元 | PCOps |
+| waybar 自定义模块（`UserModules` 定义、`configs/[TOP] Alan` 布局、`style/*+Alan.css` 样式） | chezmoi |
+| `.desktop` 启动器代理参数、hostname/GPU/温度模板、zsh、Claude/omp agent 配置 | chezmoi |
+| ai-balance 等 role 的 runtime 资产（`~/.local/bin/ai-balance`、icons） | PCOps（waybar 呈现层仍归 chezmoi） |
+
+- 代理 endpoint 真源仅两处：本仓机器档案（playbook 侧）与 chezmoi `.proxy` 数据（桌面侧），其余任何出现都是注入结果
+- KooL 上游更新（`copy.sh`）或 Chrome 自更新覆写 live 之后，跑 `chezmoi apply` 恢复个人层
 
 ---
 

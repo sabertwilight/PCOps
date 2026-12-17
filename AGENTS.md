@@ -39,6 +39,8 @@ ansible-playbook playbooks/app.yml --list-tags      # 列出可用 tags
 ansible-playbook playbooks/app.yml -K --check       # 干跑
 ```
 
+全新机器的 bootstrap 顺序、chezmoi 分工矩阵见 README「全新机器 Bootstrap」与「与 chezmoi dotfiles 的分工」两节。
+
 ### Molecule Testing
 
 ```bash
@@ -55,6 +57,8 @@ cd roles/<role_name> && molecule test
 - `playbooks/app.yml` — 桌面应用：`fcitx5-rime-ice`、`google-chrome`、`microsoft-edge`、`vscode`、`dbeaver`、`scc`、`jq`、`yq`、`fastfetch`、`docker`、`ai-balance`、`cherrystudio`、`obsidian`、`drawio`、`openscad`、`dida`、`wechat`、`feeluown`、`orca`、`voice-input` 等
 
 ### 配置（`inventory/group_vars/all.yml`）
+
+完整开关 / 版本 / 缓存 / 代理参数的导览表见 README「配置参数与功能」；权威源是 `inventory/group_vars/all.yml` 与 `inventory/machine_vars/<hostname>.yml`。
 
 - 可选组件开关：`install_nvidia`、`install_sddm`、`install_ags`、`install_dotfiles`、`install_fcitx5_rime_ice`、`install_voice_input`（需 API Key，缺失时 role 会 fail-fast 并提示控制台开通步骤）、`install_volume_control`、`install_orca`、`install_orca_serve`（默认 true；远程接入见 `roles/orca/docs/orca远程连接指南.md`）等
 - 版本标签：`ags_version`、`swww_version`、`wallust_version` 等（可用 `-e` 覆盖）
