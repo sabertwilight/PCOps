@@ -29,7 +29,7 @@ ERROR_MAX_WIDTH = 40
 # 等宽表格必须用 ASCII=汉字/2 的 CJK 等宽字体，否则汉字 fallback 字体导致列漂移
 TOOLTIP_FONT = "Noto Sans Mono CJK SC 12"
 
-# CSS class → 官方平台图标（由 waybar_setup.py 写入当前主题样式）
+# CSS class → 官方平台图标（图标规则写在 waybar 定制样式 [Dark] Half-Moon+Alan.css，chezmoi dotfiles 管理）
 PLATFORM_CLASSES = {
     "Kimi": "kimi",
     "MiniMax": "minimax",

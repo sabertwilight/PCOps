@@ -19,17 +19,14 @@
 
 ## 安装与变更
 
-role 默认 `install_ai_balance_waybar: true`，会通过 `waybar_setup.py` 幂等修改：
+Waybar 模块内容（定义/布局项/样式）归 chezmoi dotfiles 仓库管理，本 role 只部署 runtime 资产：
 
-- `~/.config/waybar/UserModules`：插入/更新 `"custom/ai-balance"` 模块定义（带 managed 标记）；
-- 当前 `~/.config/waybar/config` 指向的主题文件：在 `modules-right` 首位插入 `"custom/ai-balance"`；
-- 当前 `~/.config/waybar/style.css` 指向的主题文件：追加/更新 `#custom-ai-balance` 样式（含各平台 `background-image` 图标规则）。
+- role 部署：`~/.local/bin/ai-balance`、`~/.local/share/ai-balance/`（ui.py、waybar.py、platforms/、icons/）；
+- 模块定义：dotfiles `dot_config/waybar/UserModules`（`>>> ai-balance <<<` 分段）→ `~/.config/waybar/UserModules`；
+- 布局项：dotfiles `dot_config/waybar/configs/[TOP] Alan`（`user-placement: ai-balance` 标记）；
+- 样式：dotfiles `dot_config/waybar/style/[Dark] Half-Moon+Alan.css`（`>>> ai-balance <<<` 分段）。
 
-切换 Waybar 主题/配置后，如果模块或样式丢失，重跑 role 即可：
-
-```bash
-ansible-playbook playbooks/app.yml -K --tags ai-balance
-```
+改模块显示/行为：脚本与图标改本 role；定义/布局/样式改 dotfiles 仓库后 `chezmoi apply`。切换 Waybar 布局到非 Alan 系时自定义模块不出现，属预期（placement 只在 Alan 布局）。
 
 ## 实现说明
 

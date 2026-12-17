@@ -2,4 +2,3 @@
 # ai-balance role defaults
 
 install_ai_balance: true
-install_ai_balance_waybar: true

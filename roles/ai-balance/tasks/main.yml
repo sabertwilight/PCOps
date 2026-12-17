@@ -114,19 +114,6 @@
     mode: '0755'
     owner: "{{ ansible_user_id }}"
 
-- name: Check waybar config
-  stat:
-    path: "{{ ansible_user_dir }}/.config/waybar/config"
-  register: ai_balance_waybar_config
-
-- name: Configure waybar custom module
-  ansible.builtin.script: "assets/ai-balance/waybar_setup.py {{ ansible_user_dir }}/.config/waybar"
-  register: ai_balance_waybar_setup
-  changed_when: "'changed' in ai_balance_waybar_setup.stdout"
-  when:
-    - install_ai_balance_waybar | default(true)
-    - ai_balance_waybar_config.stat.exists
-
 - name: Verify ai-balance is executable
   stat:
     path: "{{ ansible_user_dir }}/.local/bin/ai-balance"
