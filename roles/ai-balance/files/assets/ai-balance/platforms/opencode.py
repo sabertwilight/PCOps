@@ -9,12 +9,14 @@
 rolling 即 5 小时滚动窗口;错误时整体返回 {"error": {type, code, message}}(HTTP 200)。
 
 凭据读取顺序:环境变量 OPENCODE_API_KEY →
+~/.config/llm-providers/opencodego/.envrc 的 OPENCODE_API_KEY →
 ~/.local/share/opencode/auth.json 中 type 为 api 的 opencode key。
 """
 import os, json, urllib.request, urllib.error
 from datetime import datetime, timezone, timedelta
 
 USAGE_URL = "https://opencode.ai/zen/go/v1/usage"
+ENVRC = os.path.expanduser("~/.config/llm-providers/opencodego/.envrc")
 AUTH_JSON = os.path.expanduser("~/.local/share/opencode/auth.json")
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
 
@@ -23,6 +25,11 @@ def _get_token():
     token = os.environ.get("OPENCODE_API_KEY", "").strip()
     if token:
         return token
+    if os.path.exists(ENVRC):
+        with open(ENVRC) as f:
+            for line in f:
+                if line.startswith("export OPENCODE_API_KEY="):
+                    return line.split("=", 1)[1].strip().strip('"').strip("'")
     if os.path.exists(AUTH_JSON):
         try:
             with open(AUTH_JSON) as f:
@@ -83,7 +90,7 @@ def main():
     token = _get_token()
     if not token:
         print(json.dumps({"platform": "OpenCode-Go",
-                          "error": "缺少 OpenCode API Key,请设置 OPENCODE_API_KEY 或运行 opencode 登录 Zen/Go"}))
+                          "error": "缺少 OpenCode API Key,请设置 OPENCODE_API_KEY 或在 ~/.config/llm-providers/opencodego/.envrc 配置"}))
         return
 
     data = _fetch(token)
@@ -92,7 +99,7 @@ def main():
     if isinstance(err, dict):
         msg = err.get("message") or err.get("code") or "未知错误"
         if err.get("code") == "api_key_expired":
-            msg = "API Key 已过期,请在 https://opencode.ai/console/account#api-keys 新建并更新 auth.json"
+            msg = "API Key 已过期,请在 https://opencode.ai/console/account#api-keys 新建并更新 ~/.config/llm-providers/opencodego/.envrc"
         print(json.dumps({"platform": "OpenCode-Go", "error": msg}))
         return
 
