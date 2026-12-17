@@ -7,14 +7,6 @@
   failed_when: false
   when: ansible_os_family == "Debian"
 
-- name: Set proxy environment
-  set_fact:
-    docker_proxy_env:
-      http_proxy: "{{ proxy_http | default('') }}"
-      https_proxy: "{{ proxy_https | default('') }}"
-      no_proxy: "{{ proxy_no_proxy | default('') }}"
-  when: configure_proxy | default(false)
-
 - name: Install prerequisites
   ansible.builtin.apt:
     name:
@@ -24,7 +16,7 @@
     state: present
     update_cache: true
   become: true
-  environment: "{{ docker_proxy_env | default({}) }}"
+  environment: "{{ proxy_env }}"
   when: ansible_os_family == "Debian"
 
 - name: Create keyrings directory
@@ -38,7 +30,7 @@
   ansible.builtin.command:
     cmd: curl -fsSL {{ docker_mirror_url }}/linux/{{ ansible_distribution | lower }}/gpg -o /etc/apt/keyrings/docker.asc
   become: true
-  environment: "{{ docker_proxy_env | default({}) }}"
+  environment: "{{ proxy_env }}"
   when: ansible_os_family == "Debian"
   changed_when: true
 
@@ -56,7 +48,7 @@
     state: present
     update_cache: true
   become: true
-  environment: "{{ docker_proxy_env | default({}) }}"
+  environment: "{{ proxy_env }}"
   when: ansible_os_family == "Debian"
 
 - name: Ensure Docker service is started and enabled

@@ -1,11 +1,4 @@
 ---
-- name: Set proxy environment
-  set_fact:
-    kitty_proxy_env:
-      http_proxy: "{{ proxy_http }}"
-      https_proxy: "{{ proxy_https }}"
-  when: configure_proxy | default(false)
-
 - name: Check if kitty is installed
   ansible.builtin.command: kitty --version
   register: kitty_installed_version
@@ -25,7 +18,7 @@
 - name: Download kitty installer
   ansible.builtin.command:
     cmd: curl -fsSL https://sw.kovidgoyal.net/kitty/installer.sh -o /tmp/kitty-installer.sh
-  environment: "{{ kitty_proxy_env | default({}) }}"
+  environment: "{{ proxy_env }}"
   when: kitty_current_version != kitty_version
   changed_when: true
 
@@ -51,7 +44,7 @@
 - name: Install kitty (macOS)
   ansible.builtin.command:
     cmd: /tmp/kitty-installer.sh launch=n installer=version-{{ kitty_version }}
-  environment: "{{ kitty_proxy_env | default({}) }}"
+  environment: "{{ proxy_env }}"
   when:
     - kitty_current_version != kitty_version
     - ansible_system == "Darwin"

@@ -16,13 +16,6 @@
     manager: apt
   when: ansible_system == "Linux"
 
-- name: Set proxy environment
-  set_fact:
-    drawio_proxy_env:
-      http_proxy: "{{ proxy_http }}"
-      https_proxy: "{{ proxy_https }}"
-  when: configure_proxy | default(false)
-
 - name: Resolve installed Draw.io version (Linux)
   ansible.builtin.set_fact:
     drawio_current_version: "{{ ansible_facts.packages['draw.io'][0].version }}"
@@ -68,7 +61,7 @@
       # 先下载再卸旧版：下载失败时保留可用旧版本
       ansible.builtin.command:
         cmd: curl -fsSL https://github.com/jgraph/drawio-desktop/releases/download/v{{ drawio_version }}/drawio-amd64-{{ drawio_version }}.deb -o /tmp/drawio.deb
-      environment: "{{ drawio_proxy_env | default({}) }}"
+      environment: "{{ proxy_env }}"
       changed_when: true
 
     - name: Remove mismatched Draw.io package
@@ -84,7 +77,7 @@
         deb: /tmp/drawio.deb
         state: present
       become: true
-      environment: "{{ drawio_proxy_env | default({}) }}"
+      environment: "{{ proxy_env }}"
 
     - name: Clean up deb package
       ansible.builtin.file:
@@ -104,7 +97,7 @@
     - name: Upgrade Draw.io via Homebrew cask (already installed)
       ansible.builtin.command:
         cmd: /opt/homebrew/bin/brew upgrade --cask drawio
-      environment: "{{ drawio_proxy_env | default({}) }}"
+      environment: "{{ proxy_env }}"
       when:
         - homebrew_check.stat.exists
         - drawio_binary_macos.stat.exists
@@ -113,7 +106,7 @@
     - name: Install Draw.io via Homebrew cask (not installed)
       ansible.builtin.command:
         cmd: /opt/homebrew/bin/brew install --cask drawio
-      environment: "{{ drawio_proxy_env | default({}) }}"
+      environment: "{{ proxy_env }}"
       when:
         - homebrew_check.stat.exists
         - not drawio_binary_macos.stat.exists

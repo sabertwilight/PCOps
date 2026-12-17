@@ -20,13 +20,6 @@
     - ansible_system == "Linux"
     - edge_binary_linux.stat.exists
 
-- name: Set proxy environment
-  set_fact:
-    edge_proxy_env:
-      http_proxy: "{{ proxy_http }}"
-      https_proxy: "{{ proxy_https }}"
-  when: configure_proxy | default(false)
-
 - name: Install Microsoft Edge (Ubuntu/Debian)
   when:
     - ansible_system == "Linux"
@@ -59,7 +52,7 @@
       args:
         creates: /usr/share/keyrings/microsoft-edge.gpg
       become: true
-      environment: "{{ edge_proxy_env | default({}) }}"
+      environment: "{{ proxy_env }}"
 
     - name: Set GPG key permissions
       ansible.builtin.file:
@@ -86,7 +79,7 @@
         state: present
         update_cache: yes
       become: true
-      environment: "{{ edge_proxy_env | default({}) }}"
+      environment: "{{ proxy_env }}"
 
 - name: Install Microsoft Edge (macOS)
   when:
@@ -101,7 +94,7 @@
     - name: Install Microsoft Edge via Homebrew cask
       ansible.builtin.command:
         cmd: /opt/homebrew/bin/brew install --cask microsoft-edge
-      environment: "{{ edge_proxy_env | default({}) }}"
+      environment: "{{ proxy_env }}"
       when: homebrew_check.stat.exists
       changed_when: true
 

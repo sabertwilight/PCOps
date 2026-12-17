@@ -66,6 +66,7 @@ cd roles/<role_name> && molecule test
 - 标准布局 `tasks/` + `defaults/`（按需 `handlers/`、`vars/`、`meta/`）；playbook 级 `become: false`，需要 root 的任务（apt 等）在任务级写 `become: true`
 - role 自带的脚本/配置放 `assets/` 子目录（参考 `ai-balance`）
 - 操作用户目录用 `ansible_user_dir` / `ansible_user_id`（playbook 另有 `target_user` / `target_user_home` facts）
+- 外网任务（curl/apt/gem/brew 等）统一挂 `environment: "{{ proxy_env }}"` —— proxy role 第一个运行并构建的全局事实，**不要自建 `*_proxy_env` set_fact**（2026-12 已清理 14 处）
 - 任务统一打 tag；只支持 Ubuntu 的 role 在开头断言发行版（参考 `ai-balance`、`voice-input`）
 - 用户级 systemd 服务用 `systemd:` 模块的 `scope: user`（参考 `voice-input` 的 vinput-daemon）
 - 幂等优先：命令类任务用 `creates:` / 预检 guard / `replace` 精确匹配，避免每次跑都报 changed

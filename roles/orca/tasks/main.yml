@@ -25,13 +25,6 @@
          | map('regex_replace', '$', orca_github_release_base ~ '/v' ~ orca_version ~ '/' ~ orca_deb_name)
          | list }}
 
-- name: Set proxy environment
-  ansible.builtin.set_fact:
-    orca_proxy_env:
-      http_proxy: "{{ proxy_http }}"
-      https_proxy: "{{ proxy_https }}"
-  when: configure_proxy | default(false)
-
 - name: Check if Orca is installed
   ansible.builtin.stat:
     path: /usr/bin/orca-ide
@@ -76,7 +69,7 @@
         exit 1
       args:
         executable: /bin/bash
-      environment: "{{ orca_proxy_env | default({}) }}"
+      environment: "{{ proxy_env }}"
       when: orca_cached_deb.stat.checksum | default('') != orca_sha256
       changed_when: true
 

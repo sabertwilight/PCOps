@@ -7,13 +7,6 @@
     msg: "bambu-print role 仅支持 Ubuntu（当前: {{ ansible_distribution }}）"
   when: ansible_distribution != "Ubuntu"
 
-- name: Set proxy env for flatpak/pip downloads
-  ansible.builtin.set_fact:
-    bambu_print_proxy_env: >-
-      {{ {'http_proxy': proxy_http, 'https_proxy': proxy_https,
-          'HTTP_PROXY': proxy_http, 'HTTPS_PROXY': proxy_https}
-         if (configure_proxy | default(false)) else {} }}
-
 # ---------- BambuStudio (flatpak, user) ----------
 - name: Check BambuStudio flatpak installed
   ansible.builtin.command:
@@ -33,7 +26,7 @@
       - --noninteractive
       - flathub
       - "{{ bambu_print_flatpak_app }}"
-  environment: "{{ bambu_print_proxy_env }}"
+  environment: "{{ proxy_env }}"
   when:
     - bambu_print_install_studio_flatpak | bool
     - bambu_print_studio_info.rc != 0
@@ -105,7 +98,7 @@
           - --disable-pip-version-check
           - -q
           - "{{ bambu_print_python_package }}"
-      environment: "{{ bambu_print_proxy_env }}"
+      environment: "{{ proxy_env }}"
       when: bambu_print_installed_version.stdout | default('') != bambu_print_python_version
       changed_when: true
 
