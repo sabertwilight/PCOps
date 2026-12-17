@@ -11,7 +11,7 @@
   - OpenCode-Go：`opencode.png`，来自 OpenCode 官方品牌包的深色透明 Logo
   - 智谱：`zhipu.png`，来自 Z.ai 官方站点图标 `https://z-cdn.chatglm.cn/z-ai/static/logo.svg`（深灰圆角方形 + 白色边框和 Z 字标）
   - MCP 变体：`minimax-mcp.png` / `zhipu-mcp.png`，在父平台官方图标右下角叠加 `+` 徽标
-- **悬停 tooltip**：当前平台的 3 行 2 列明细（5H / 周 / 月用量 + 下次重置时间）。
+- **悬停 tooltip**：全平台汇总表（`<tt>` 等宽对齐），每平台一行：5H / 周 / 月用量 + 各窗口重置时间；今天的重置时间只显示 `HH:MM`，其余显示 `MM-DD HH:MM`；用量 ≥75% 黄色、≥90% 红色；查询失败的平台在该行显示错误原因（超长截断）。表格用 Pango markup 固定字体 `Noto Sans Mono CJK SC`（ASCII 恰为汉字一半宽，保证列对齐），需 `fonts-noto-cjk-extra` 包。
 - **左键**：清除数据缓存并立即刷新。
 - **右键**：用 kitty 打开终端表格（`ai-balance`）。
 - **样式**：黑底胶囊（`#0F1419`，圆角/边距/内边距与 `network#speed` 一致），文字色沿用之前的 `#E6B673`。
