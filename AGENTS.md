@@ -89,6 +89,7 @@ role 长文档放 `roles/<name>/docs/`，与 role 一起维护；`docs/`（仓�
 ## Important Notes
 
 - NVIDIA role 会 blacklist nouveau 驱动
+- waybar 自定义模块内容（定义 `UserModules`、布局 `configs/[TOP] Alan`、样式 `style/[Dark] Half-Moon+Alan.css`）归 chezmoi dotfiles 仓库，PCOps role 只部署 runtime 资产（如 ai-balance 的 `~/.local/bin/ai-balance` 与 icons）——不要在 role 里改 `~/.config/waybar`
 - dotfiles 来自独立仓库 [JaKooLit/Hyprland-Dots](https://github.com/JaKooLit/Hyprland-Dots)
 - 缓存目录：`~/.cache/hyprland-ansible/`
 - `vinput provider` 等从 GitHub raw 拉资源的命令会自动回落 `gh-proxy.com` / `ghfast.top` 镜像，首次可能需要几分钟，不是卡死
