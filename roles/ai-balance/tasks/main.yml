@@ -38,6 +38,34 @@
     mode: '0644'
     owner: "{{ ansible_user_id }}"
 
+- name: Create icons directory
+  file:
+    path: "{{ ansible_user_dir }}/.local/share/ai-balance/icons"
+    state: directory
+    mode: '0755'
+    owner: "{{ ansible_user_id }}"
+
+- name: Copy platform icons
+  copy:
+    src: "assets/ai-balance/icons/{{ item }}"
+    dest: "{{ ansible_user_dir }}/.local/share/ai-balance/icons/{{ item }}"
+    mode: '0644'
+    owner: "{{ ansible_user_id }}"
+  loop:
+    - kimi.png
+    - minimax.png
+    - minimax-mcp.png
+    - opencode.png
+    - zhipu.png
+    - zhipu-mcp.png
+
+- name: Copy waybar renderer
+  copy:
+    src: assets/ai-balance/waybar.py
+    dest: "{{ ansible_user_dir }}/.local/share/ai-balance/waybar.py"
+    mode: '0644'
+    owner: "{{ ansible_user_id }}"
+
 - name: Copy platform scripts
   copy:
     src: "assets/ai-balance/platforms/{{ item }}"
@@ -85,6 +113,19 @@
     dest: "{{ ansible_user_dir }}/.local/bin/ai-balance"
     mode: '0755'
     owner: "{{ ansible_user_id }}"
+
+- name: Check waybar config
+  stat:
+    path: "{{ ansible_user_dir }}/.config/waybar/config"
+  register: ai_balance_waybar_config
+
+- name: Configure waybar custom module
+  ansible.builtin.script: "assets/ai-balance/waybar_setup.py {{ ansible_user_dir }}/.config/waybar"
+  register: ai_balance_waybar_setup
+  changed_when: "'changed' in ai_balance_waybar_setup.stdout"
+  when:
+    - install_ai_balance_waybar | default(true)
+    - ai_balance_waybar_config.stat.exists
 
 - name: Verify ai-balance is executable
   stat:

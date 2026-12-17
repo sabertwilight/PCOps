@@ -4,6 +4,10 @@ set -euo pipefail
 SHARE="$HOME/.local/share/ai-balance"
 VENV_PYTHON="$SHARE/venv/bin/python"
 PLATFORMS_DIR="$SHARE/platforms"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ai-balance"
+WAYBAR_DATA_CACHE="$CACHE_DIR/waybar-data.json"
+WAYBAR_LOCK="$CACHE_DIR/waybar.lock"
+WAYBAR_DATA_TTL="${AI_BALANCE_WAYBAR_DATA_TTL:-300}"
 
 if [[ ! -x "$VENV_PYTHON" ]]; then
     echo -e "\033[91m错误: Python venv 未初始化\033[0m" >&2
@@ -11,14 +15,42 @@ if [[ ! -x "$VENV_PYTHON" ]]; then
     exit 1
 fi
 
-# 收集所有平台输出
 results=()
+collect_results() {
+    for script in "$PLATFORMS_DIR"/*.py; do
+        [[ "$(basename "$script")" == "__init__.py" ]] && continue
+        output=$("$VENV_PYTHON" "$script" 2>/dev/null || echo '{"platform":"Unknown","error":"脚本执行失败"}')
+        results+=("$output")
+    done
+}
 
-for script in "$PLATFORMS_DIR"/*.py; do
-    [[ "$(basename "$script")" == "__init__.py" ]] && continue
-    output=$("$VENV_PYTHON" "$script" 2>/dev/null || echo '{"platform":"Unknown","error":"脚本执行失败"}')
-    results+=("$output")
-done
+if [[ "${1:-}" == "--waybar" ]]; then
+    mkdir -p "$CACHE_DIR"
+    exec 9>"$WAYBAR_LOCK"
+    if command -v flock >/dev/null 2>&1; then
+        flock -w 30 9 || true
+    fi
 
-# 渲染表格
-echo "${results[@]}" | jq -s '.' | "$VENV_PYTHON" "$SHARE/ui.py"
+    # 轮播每 10 秒调用一次本模块，平台数据实际缓存 5 分钟；多显示器并发由锁+原子写入去重
+    fresh=0
+    if [[ -s "$WAYBAR_DATA_CACHE" ]]; then
+        mtime=$(stat -c %Y "$WAYBAR_DATA_CACHE" 2>/dev/null || echo 0)
+        now=$(date +%s)
+        if (( now - mtime < WAYBAR_DATA_TTL )); then
+            fresh=1
+        fi
+    fi
+
+    if (( ! fresh )); then
+        collect_results
+        data=$(printf '%s\n' "${results[@]}" | jq -s '.')
+        tmp="$WAYBAR_DATA_CACHE.tmp.$$"
+        printf '%s\n' "$data" > "$tmp"
+        mv -f "$tmp" "$WAYBAR_DATA_CACHE"
+    fi
+
+    "$VENV_PYTHON" "$SHARE/waybar.py" < "$WAYBAR_DATA_CACHE"
+else
+    collect_results
+    printf '%s\n' "${results[@]}" | jq -s '.' | "$VENV_PYTHON" "$SHARE/ui.py"
+fi
