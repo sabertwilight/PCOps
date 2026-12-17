@@ -18,3 +18,10 @@ openscad_appimage_dest: "{{ openscad_install_dir }}/OpenSCAD-{{ openscad_version
 
 # 外网任务代理（默认直连；需要时用 -e @my-config.yml 提供 proxy_env 覆盖）
 proxy_env: {}
+
+# ---- OpenSCAD MCP server（uv tool 固化，2026-12-17 起替代 uvx 方案）----
+# uv tool install 把依赖树冻结进私有 venv（~/.local/share/uv/tools/openscad-mcp/），
+# 启动零网络、不受 fastmcp 上游发版拖累；升级显式 `uv tool upgrade openscad-mcp`（联网动作）
+openscad_mcp_version: "0.6.1"
+# uv 运行器（本机已有则跳过安装；无则用 astral 官方脚本装到 ~/.local/bin，随 latest）
+uv_install_dir: "{{ ansible_user_dir }}/.local/bin"

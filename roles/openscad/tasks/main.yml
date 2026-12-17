@@ -106,3 +106,63 @@
     msg: >-
       OpenSCAD {{ openscad_version }} installed:
       {{ openscad_bin_link }} ({{ openscad_appimage_dest }})
+
+# ---- OpenSCAD MCP server（uv tool 固化；--tags openscad-mcp 可单独执行）----
+# 客户端注册（omp / Claude Code / Codex 的 mcpServers.openscad）是一次性人工步骤，
+# 本 role 不管理各客户端私有配置文件（~/.claude.json 是客户端自己反复重写的活文件）：
+#   command = {{ ansible_user_dir }}/.local/bin/openscad-mcp，args = []
+#   env 必带 OPENSCAD_PATH={{ openscad_bin_link }} 与 APPIMAGE_EXTRACT_AND_RUN=1
+#   （AppImage 缺 FUSE 直接跑不起来，MCP server 只是把该变量继承给子进程 openscad）
+# 详见 vault 学习项目 02-环境与软件配置 §3.1
+- name: Check for uv binary
+  ansible.builtin.stat:
+    path: "{{ uv_install_dir }}/uv"
+  register: openscad_mcp_uv
+  tags: [openscad-mcp]
+
+- name: Download uv installer script
+  ansible.builtin.get_url:
+    url: https://astral.sh/uv/install.sh
+    dest: /tmp/uv-install.sh
+    mode: '0755'
+    timeout: 120
+  environment: "{{ proxy_env }}"
+  when: not openscad_mcp_uv.stat.exists
+  tags: [openscad-mcp]
+
+- name: Install uv (user level, installer handles PATH)
+  ansible.builtin.command:
+    cmd: /tmp/uv-install.sh
+    creates: "{{ uv_install_dir }}/uv"
+  environment: "{{ proxy_env }}"
+  when: not openscad_mcp_uv.stat.exists
+  tags: [openscad-mcp]
+
+- name: Check installed openscad-mcp tool
+  ansible.builtin.stat:
+    path: "{{ ansible_user_dir }}/.local/share/uv/tools/openscad-mcp/bin/openscad-mcp"
+  register: openscad_mcp_tool
+  tags: [openscad-mcp]
+
+- name: Install openscad-mcp {{ openscad_mcp_version }} via uv tool
+  ansible.builtin.command:
+    cmd: "{{ uv_install_dir }}/uv tool install openscad-mcp=={{ openscad_mcp_version }}"
+    creates: "{{ ansible_user_dir }}/.local/share/uv/tools/openscad-mcp/bin/openscad-mcp"
+  environment: "{{ proxy_env }}"
+  when: not openscad_mcp_tool.stat.exists
+  tags: [openscad-mcp]
+
+- name: Verify openscad-mcp command link exists
+  ansible.builtin.stat:
+    path: "{{ ansible_user_dir }}/.local/bin/openscad-mcp"
+  register: openscad_mcp_link
+  failed_when: not openscad_mcp_link.stat.exists
+  tags: [openscad-mcp]
+
+- name: Display openscad-mcp installation info
+  ansible.builtin.debug:
+    msg: >-
+      openscad-mcp {{ openscad_mcp_version }} installed (uv tool):
+      {{ ansible_user_dir }}/.local/bin/openscad-mcp；
+      客户端 command 指向该路径，env 带 OPENSCAD_PATH 与 APPIMAGE_EXTRACT_AND_RUN=1
+  tags: [openscad-mcp]
