@@ -130,6 +130,12 @@
     # 转发给它，表现为打不开。ExecStartPre 交给等待脚本：等 socket、缺变量时
     # set-environment 补齐 manager env；超时 fail 交给 systemd 重试（配合下面的
     # 会话联动 watcher，serve 只在会话内运行，不做 headless fallback）
+    - name: Ensure orca serve script directory exists
+      ansible.builtin.file:
+        path: "{{ orca_serve_display_wait_script | dirname }}"
+        state: directory
+        mode: '0755'
+
     - name: Deploy serve display wait script
       ansible.builtin.copy:
         src: assets/orca-serve-display-wait.sh
@@ -142,6 +148,7 @@
         path: "{{ orca_serve_unit }}"
         line: "ExecStartPre={{ orca_serve_exec_start_pre }}"
         regexp: '^ExecStartPre='
+        insertafter: '^\[Service\]$'
       notify: Restart orca serve
 
     - name: Pin orca serve environment
@@ -200,6 +207,7 @@
         scope: user
         enabled: true
         state: started
+        daemon_reload: true
 
     # 首次部署/会话已存在时兜底：有会话且 serve 未运行才 start，幂等
     - name: Check orca serve active state
@@ -214,13 +222,15 @@
       ansible.builtin.find:
         paths: "/run/user/{{ ansible_user_uid }}"
         patterns: 'wayland-*'
-        file_type: socket
-      register: orca_wayland_sockets
+        file_type: any
+      register: orca_wayland_files
       changed_when: false
       check_mode: false
 
     - name: Start orca serve for the active session
       ansible.builtin.command:
         cmd: systemctl --user start orca-serve.service
-      when: orca_serve_state.stdout != 'active' and orca_wayland_sockets.matched | int > 0
+      when: >-
+        orca_serve_state.stdout != 'active' and
+        (orca_wayland_files.files | selectattr('issock') | list | length) > 0
       changed_when: true
