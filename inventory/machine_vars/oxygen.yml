@@ -7,3 +7,23 @@ proxy_https: "http://127.0.0.1:7890"
 proxy_all: "socks5://127.0.0.1:7890"
 apt_proxy_http: "http://127.0.0.1:7890"
 apt_proxy_https: "http://127.0.0.1:7890"
+
+# Orca：桌面端 + 服务端共存（本机 UI + 供远程客户端经 SSH 隧道接入）
+install_orca: true
+install_orca_serve: true
+
+# SSH 隧道：rpi5 内网 SOCKS5（127.0.0.1:11080，经 SakuraFrp RPI5_SSH）
+install_ssh_tunnel: true
+ssh_tunnel_connections:
+  - id: rpi5
+    ssh_host: rpi5
+    mode: dynamic
+    local_port: 11080
+    systemd: true
+    autostart: true
+    firefox_profile: true
+    domains: []
+    auth_url: "https://frp-mix.com:27143/"
+    auth_pass_file: "~/.config/sakurafrp/rpi5-ssh-auth-pass"
+    verify_targets:
+      - "https://cube.ops-wxdc.vsat.cloud/"

@@ -31,8 +31,8 @@ install_fcitx5_rime_ice: true       # fcitx5 + rime-ice 雾凇拼音
 install_voice_input: true           # fcitx5-vinput + 豆包语音官方 ASR（需 -e @my-config.yml 提供 API Key）
 add_user_to_input_group: true      # 添加用户到 input 组
 install_volume_control: true        # WirePlumber 每应用音量控制
-install_orca: true                    # Orca agent 舰队 IDE
-install_orca_serve: true              # Orca 远程 server 常驻服务 (orca-ide serve)
+install_orca: true                    # Orca 桌面端（本地 UI；与服务端共用同一 deb）
+install_orca_serve: false             # Orca 服务端（orca-ide serve + 会话 watcher）；桌面+服务端共存时同设 true
 
 # Bambu Lab A1 mini 远程打印（A 方案：本地建模/切片 → rsync Europa → LAN 打印）
 install_bambu_print: true             # 装 bambu-send（办公机）/ bambu-print 桥（Europa）+ BambuStudio flatpak
@@ -148,19 +148,10 @@ wireguard_client_connections:
     force_reimport: false
 
 # ===========================================
-# SSH 内网隧道（SOCKS5 over SSH）
+# 通用 SSH 隧道（-L 本地转发 / -D SOCKS5，可选 SakuraFrp 认证预检）
 # 与 wireguard-client 互补：L4 按连接 / 普通用户 / 对端零改动
-# 详见 roles/ssh-intranet-tunnel/README.md
+# 详见 roles/ssh-tunnel/README.md；各机器连接在 machine_vars/<hostname>.yml 声明
 # ===========================================
-install_ssh_intranet_tunnel: true
+install_ssh_tunnel: false
 
-ssh_intranet_tunnel_connections:
-  - id: rpi5
-    ssh_host: rpi5                        # 已在 ~/.ssh/config 中定义（frp-mix.com:27143）
-    local_port: 11080
-    systemd: true
-    autostart: true
-    firefox_profile: true
-    domains: []                           # 空=全量 SOCKS；非空=PAC 白名单
-    verify_targets:
-      - "https://cube.ops-wxdc.vsat.cloud/"
+ssh_tunnel_connections: []

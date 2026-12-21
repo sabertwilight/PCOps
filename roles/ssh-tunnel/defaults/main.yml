@@ -1,0 +1,49 @@
+---
+# 通用 SSH 隧道（本地端口转发 -L / SOCKS5 动态转发 -D），可选 SakuraFrp 访问认证预检
+#
+# 设计要点：
+#   - 零 root、零对端改动：只落本机用户级脚本与 systemd --user 单元
+#   - 每条连接一个本地监听口（127.0.0.1），域名解析与目标连接均发生在 SSH 端点侧
+#   - 可选 SakuraFrp 访问认证预检：frpc 重启清空授权缓存后，自动重新认证再拉起 SSH
+#   - 常驻由 systemd --user 单元负责；ad-hoc SOCKS5 由可选安装的 intra-tun CLI 负责
+#
+# 连接定义（列表，可多条）：
+#  - id: oxygen-orca               # 单元名 ssh-tunnel-<id>.service，wrapper 名 <id>.sh
+#    ssh_host: Oxygen              # ~/.ssh/config 里的 Host（role 不改 ssh config）
+#    mode: local                   # local = -L；dynamic = -D（默认 dynamic）
+#    local_port: 7168              # 本机监听端口（127.0.0.1）
+#    remote_host: 127.0.0.1        # mode=local 必填：从 SSH 端点视角访问的目标地址
+#    remote_port: 6768             # mode=local 必填
+#    systemd: true                 # 生成并启用 systemd --user 单元（同时确保 linger=yes）
+#    autostart: true               # 随 default.target 启动
+#    auth_url: ""                  # 可选：SakuraFrp 访问认证入口（如 https://<节点>:<端口>/）
+#    auth_pass_file: ""            # 可选：已有认证密码文件路径（支持 ~/，需 0600 可读）
+#    auth_password: ""             # 可选：通过 -e @my-config.yml 提供；写入 0600 文件（no_log）
+#    firefox_profile: false        # 仅 dynamic：生成独立 Firefox profile（免 GUI 配代理）
+#    desktop_entry: true           # 仅 firefox_profile：生成桌面启动项
+#    domains: []                   # 仅 firefox_profile：空=全量 SOCKS；非空=PAC 白名单
+#    identity_file: ""             # 可选：专用私钥（配合对端 permitopen 收紧范围）
+#    ssh_options: []               # 可选：额外 -o 选项，如 ["ConnectTimeout=10"]
+#    verify_targets: []            # 仅 dynamic：部署后用 curl --socks5-hostname 逐个验证
+ssh_tunnel_connections: []
+
+# 是否把 intra-tun CLI（ad-hoc SOCKS5）装到 ~/.local/bin
+ssh_tunnel_install_cli: true
+ssh_tunnel_cli_dir: "{{ ansible_env.HOME | default('~') }}/.local/bin"
+ssh_tunnel_cli_name: intra-tun
+
+ssh_tunnel_config_dir: "{{ ansible_env.HOME | default('~') }}/.config/ssh-tunnel"
+ssh_tunnel_ssh: /usr/bin/ssh
+ssh_tunnel_curl: /usr/bin/curl
+ssh_tunnel_server_alive: 30
+ssh_tunnel_server_alive_count_max: 3
+ssh_tunnel_restart_sec: 10
+
+# systemd --user 环境；sshd 会话里通常没有 XDG_RUNTIME_DIR
+ssh_tunnel_xdg_runtime_dir: "/run/user/{{ ansible_facts['user_uid'] | default(ansible_env['UID'] | default('1000')) }}"
+
+# 启动后等待监听口就绪的秒数
+ssh_tunnel_wait_timeout: 20
+
+# Firefox 独立 profile 可附带生成桌面启动项（应用网格/Hyprland launcher 可搜索）
+ssh_tunnel_firefox_bin: /usr/bin/firefox

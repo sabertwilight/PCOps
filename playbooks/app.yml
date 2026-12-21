@@ -123,13 +123,13 @@
       tags: [app, music]
 
     - role: orca
-      when: install_orca | default(true)
+      when: (install_orca | default(true)) or (install_orca_serve | default(false))
       tags: [app, orca]
 
-    # 内网访问（任意 SSH 端点 -> SOCKS5）
-    - role: ssh-intranet-tunnel
-      when: install_ssh_intranet_tunnel | default(false)
-      tags: [net, ssh-intranet]
+    # 通用 SSH 隧道（-L 本地转发 / -D SOCKS5，可选 SakuraFrp 认证预检）
+    - role: ssh-tunnel
+      when: install_ssh_tunnel | default(false)
+      tags: [net, ssh-tunnel]
 
     #    - role: wps
         #      tags: [app, office]

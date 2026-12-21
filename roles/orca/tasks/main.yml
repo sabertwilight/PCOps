@@ -9,6 +9,31 @@
     msg: "orca role 仅支持 Ubuntu，当前系统: {{ ansible_distribution }}"
   when: ansible_distribution != "Ubuntu"
 
+- name: Validate Orca role switches
+  ansible.builtin.assert:
+    that:
+      - (install_orca | default(false) | bool) or (install_orca_serve | default(false) | bool)
+    fail_msg: "install_orca 与 install_orca_serve 不能同时为 false（desktop / server / both 至少启用一种）"
+
+- name: Resolve Orca installation mode
+  ansible.builtin.set_fact:
+    orca_mode: >-
+      {{ 'both' if ((install_orca | bool) and (install_orca_serve | default(false) | bool))
+         else ('server' if (install_orca_serve | default(false) | bool) else 'desktop') }}
+
+- name: Validate orca-serve listen settings
+  ansible.builtin.assert:
+    that:
+      - orca_serve_port | int >= 1 and orca_serve_port | int <= 65535
+      - orca_serve_bind in ['127.0.0.1', '::1']
+      - orca_serve_port | int not in (ssh_tunnel_connections | default([]) | map(attribute='local_port') | map('int') | list)
+    fail_msg: "orca_serve 仅允许 loopback 监听，且 orca_serve_port ({{ orca_serve_port }}) 不能与 ssh_tunnel_connections 的 local_port 冲突"
+  when: install_orca_serve | default(false) | bool
+
+- name: Display resolved Orca mode
+  ansible.builtin.debug:
+    msg: "orca_mode={{ orca_mode }} (install_orca={{ install_orca | bool }}, install_orca_serve={{ install_orca_serve | default(false) | bool }})"
+
 - name: Resolve architecture
   ansible.builtin.set_fact:
     orca_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
@@ -86,6 +111,7 @@
         state: present
         update_cache: false
       become: true
+  tags: [privileged]
 
 - name: Install Orca AppArmor profile (required on Ubuntu 24.04 userns restriction)
   ansible.builtin.copy:
@@ -96,6 +122,7 @@
     owner: root
     group: root
   become: true
+  tags: [privileged]
   notify: Reload Orca AppArmor profile
 
 - name: Deploy Orca remote serve
@@ -186,8 +213,8 @@
       changed_when: false
       check_mode: false
 
-    # linger 保持开启：user manager 开机即活，watcher（盯 socket）与 orca-mesh
-    # （SSH 反向隧道，远程重启后回家之路）都依赖它；serve 本身不再开机自启
+    # linger 保持开启：user manager 开机即活，watcher（盯 socket）依赖它；
+    # serve 本身不再开机自启，SSH 隧道由独立的 roles/ssh-tunnel 管理
     - name: Enable linger so user manager runs at boot
       ansible.builtin.command:
         cmd: loginctl enable-linger {{ ansible_user_id }}
@@ -234,3 +261,40 @@
         orca_serve_state.stdout != 'active' and
         (orca_wayland_files.files | selectattr('issock') | list | length) > 0
       changed_when: true
+
+# desktop 模式（install_orca_serve=false）：停止并清理 role 部署过的 serve 资产，
+# 避免纯桌面端仍后台常驻 orca-serve 并与本机桌面 runtime 争端口。
+- name: Clean up orca-serve when server capability is disabled
+  when: not (install_orca_serve | default(false) | bool)
+  block:
+    - name: Stop and disable orca-serve and session watcher
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        scope: user
+        enabled: false
+        state: stopped
+      loop:
+        - orca-serve-session-watch.service
+        - orca-serve.service
+      failed_when: false
+
+    - name: Remove orca-serve unit files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ orca_serve_unit }}"
+        - "{{ orca_serve_session_watch_unit }}"
+
+    - name: Remove orca-serve helper scripts
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ orca_serve_display_wait_script }}"
+        - "{{ orca_serve_session_watch_script }}"
+
+    - name: Reload user systemd manager after serve cleanup
+      ansible.builtin.systemd_service:
+        scope: user
+        daemon_reload: true

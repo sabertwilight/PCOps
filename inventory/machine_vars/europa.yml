@@ -7,3 +7,33 @@ proxy_https: ""
 proxy_all: ""
 apt_proxy_http: ""
 apt_proxy_https: ""
+
+# Orca：远程桌面端（连接 Oxygen；本机不部署 orca-serve）
+install_orca: true
+install_orca_serve: false
+
+# SSH 隧道：Orca 127.0.0.1:7168 → Oxygen 6768；rpi5 内网 SOCKS5 → 11080
+install_ssh_tunnel: true
+ssh_tunnel_connections:
+  - id: oxygen-orca
+    ssh_host: Oxygen
+    mode: local
+    local_port: 7168
+    remote_host: 127.0.0.1
+    remote_port: 6768
+    systemd: true
+    autostart: true
+    auth_url: "https://frp-fan.com:18428/"
+    auth_pass_file: "~/.config/sakurafrp/oxygen-ssh-auth-pass"
+  - id: rpi5
+    ssh_host: rpi5
+    mode: dynamic
+    local_port: 11080
+    systemd: true
+    autostart: true
+    firefox_profile: true
+    domains: []
+    auth_url: "https://frp-mix.com:27143/"
+    auth_pass_file: "~/.config/sakurafrp/rpi5-ssh-auth-pass"
+    verify_targets:
+      - "https://cube.ops-wxdc.vsat.cloud/"

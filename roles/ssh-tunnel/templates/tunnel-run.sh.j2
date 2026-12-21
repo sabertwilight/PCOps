@@ -1,0 +1,31 @@
+#!/bin/sh
+# Managed by roles/ssh-tunnel (id: {{ item.id }}). Do not edit by hand.
+set -eu
+{% if item.auth_url | default('') %}
+
+AUTH_URL={{ item.auth_url | to_json }}
+PASS_FILE={{ ssh_tunnel_auth_pass_file | to_json }}
+CURL_BIN={{ ssh_tunnel_curl | to_json }}
+if [ -r "$PASS_FILE" ]; then
+    page=$("$CURL_BIN" -ksS --max-time 10 "$AUTH_URL" 2>/dev/null || true)
+    case "$page" in
+        *"SakuraFrp 访问认证"*)
+            "$CURL_BIN" -ksS --max-time 15 -o /dev/null -X POST \
+                --data-urlencode "persist_auth=on" \
+                --data-urlencode "pw@$PASS_FILE" \
+                "$AUTH_URL"
+            sleep 1
+            ;;
+    esac
+fi
+{% endif %}
+
+exec {{ ssh_tunnel_ssh | to_json }} -N -T \
+    -o BatchMode=yes \
+    -o ExitOnForwardFailure=yes \
+    -o ServerAliveInterval={{ ssh_tunnel_server_alive }} \
+    -o ServerAliveCountMax={{ ssh_tunnel_server_alive_count_max }} \
+{% if item.identity_file | default('') %}    -i {{ item.identity_file | to_json }} -o IdentitiesOnly=yes \
+{% endif %}{% for opt in item.ssh_options | default([]) %}    -o {{ opt | to_json }} \
+{% endfor %}{% if item.mode | default('dynamic') == 'local' %}    -L {{ ("127.0.0.1:" ~ (item.local_port | int) ~ ":" ~ item.remote_host ~ ":" ~ (item.remote_port | int)) | to_json }}{% else %}    -D {{ ("127.0.0.1:" ~ (item.local_port | int)) | to_json }}{% endif %} \
+    {{ item.ssh_host | to_json }}

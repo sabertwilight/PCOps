@@ -46,7 +46,7 @@ ansible-playbook playbooks/app.yml -K
 ansible-playbook playbooks/app.yml -K --tags dev          # 开发工具
 ansible-playbook playbooks/hyprland.yml -K --tags core    # 桌面核心组件
 ansible-playbook playbooks/app.yml -K --tags voice        # 语音输入（需 API Key，见下文）
-ansible-playbook playbooks/app.yml -K --tags orca         # Orca agent 舰队 IDE + 远程 serve
+ansible-playbook playbooks/app.yml -K --tags orca         # Orca 桌面端 / 服务端（按机器档案的开关安装）
 ansible-playbook playbooks/app.yml --list-tags            # 列出全部 tags
 ```
 
@@ -55,7 +55,7 @@ ansible-playbook playbooks/app.yml --list-tags            # 列出全部 tags
 `inventory/group_vars/all.yml` 存放非敏感开关与版本号，可用 `-e` 覆盖：
 
 ```bash
-ansible-playbook playbooks/app.yml -K -e "install_orca_serve=false"
+ansible-playbook playbooks/app.yml -K -e "install_orca_serve=true" --tags orca
 ```
 
 **密钥只走 `my-config.yml`**（仓库根目录，已被 `.gitignore` 忽略）：
@@ -141,17 +141,17 @@ scripts/uninstall.sh  # 引导式卸载
 | `install_voice_input` | `true` | fcitx5-vinput + 豆包语音 ASR（需 API Key，缺失时 fail-fast 提示开通步骤） |
 | `install_volume_control` | `true` | WirePlumber 每应用音量控制 |
 | `install_feeluown` | `true` | feeluown 音乐播放器 |
-| `install_orca` / `install_orca_serve` | `true` | Orca agent 舰队 IDE / 远程 server 常驻服务 |
+| `install_orca` / `install_orca_serve` | `true` / `false` | Orca 桌面端 / 服务端开关（desktop / server / both 三类场景；SSH 隧道归 `ssh-tunnel`） |
 | `install_bambu_print` | `true` | Bambu A1 mini 远程打印桥（bambu-send → bambu-print） |
 | `install_yq` / `install_jq` | `true` | yq / jq 处理器 |
-| `install_ssh_intranet_tunnel` | `true` | SSH 端点 → SOCKS5 内网访问 |
+| `install_ssh_tunnel` | `false` | 通用 SSH 隧道（`-L` 本地转发 / `-D` SOCKS5，可选 SakuraFrp 认证预检；连接在机器档案中声明） |
 | `install_wireguard_client` | `false` | WireGuard 客户端（wg0） |
 | `configure_proxy` | `false` | 仅 gate apt/git 代理落盘；代理端点与模式在机器档案中定义 |
 | `offline_mode` / `use_cache` | `false` / `true` | 离线安装与缓存策略（`cache_dir` 默认 `~/.cache/hyprland-ansible/`） |
 
 版本覆盖（`-e` 可改）：`ags_version`、`swww_version`、`rofi_wayland_version`、`nwg_look_version`、`nwg_displays_version`、`swappy_version`、`wallust_version`、`yq_version`、`jq_version`、`feeluown_version`。
 
-功能入口按 tag 选择：`app.yml`（`ai ai-balance app bambu-print chat database dev diagram dida docker fastfetch fcitx filezilla firefox ime-update kind kubectl music notes openscad orca proxy rime scc ssh-intranet util voice`）、`hyprland.yml`（`core nvidia sddm dotfiles zsh gtk themes bluetooth thunar ags fcitx volume proxy` 等）。完整清单用 `--list-tags` 查看。
+功能入口按 tag 选择：`app.yml`（`ai ai-balance app bambu-print chat database dev diagram dida docker fastfetch fcitx filezilla firefox ime-update kind kubectl music notes openscad orca proxy rime scc ssh-tunnel util voice`）、`hyprland.yml`（`core nvidia sddm dotfiles zsh gtk themes bluetooth thunar ags fcitx volume proxy` 等）。完整清单用 `--list-tags` 查看。
 
 > 权威参数源是 `inventory/group_vars/all.yml` 与 `inventory/machine_vars/`；本表为导览。
 
@@ -171,7 +171,8 @@ scripts/uninstall.sh  # 引导式卸载
 
 ## 文档
 
-- [`roles/orca/docs/orca远程连接指南.md`](roles/orca/docs/orca远程连接指南.md) — Orca server/client 远程接入拓扑（SSH 隧道 + pairing）、常驻与内存上限、实测排障表
+- [`roles/orca/docs/orca远程连接指南.md`](roles/orca/docs/orca远程连接指南.md) — Orca desktop/server/both 三类安装场景、会话门控与远程接入指南
+- [`roles/ssh-tunnel/README.md`](roles/ssh-tunnel/README.md) — 通用 SSH 隧道（`-L` / `-D`）与 SakuraFrp 访问认证自动预检、端口冲突约束
 - [`roles/voice-input/docs/Agent语音输入与输出端解决方案.md`](roles/voice-input/docs/Agent语音输入与输出端解决方案.md) — 语音输入已部署定型（fcitx5-vinput + 豆包语音官方 ASR），含排障
 - [`roles/fcitx5-rime-ice/docs/ubuntu输入法架构与rime维护.md`](roles/fcitx5-rime-ice/docs/ubuntu输入法架构与rime维护.md) — 输入法框架/协议/Rime 引擎架构与词库升级
 - [`AGENTS.md`](AGENTS.md) — 面向 coding agent 的仓库指南（架构、约定、命令）

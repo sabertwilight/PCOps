@@ -1,0 +1,14 @@
+[Unit]
+Description=SSH tunnel {{ item.id }} via {{ item.ssh_host }} (127.0.0.1:{{ item.local_port }})
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart={{ ansible_env.HOME }}/.config/ssh-tunnel/{{ item.id }}.sh
+Restart=always
+RestartSec={{ ssh_tunnel_restart_sec }}
+
+[Install]
+WantedBy=default.target

@@ -1,5 +1,11 @@
 ---
 # orca role defaults
+#
+# 两个能力开关 → 三类安装场景（在 inventory/group_vars/all.yml 与 machine_vars/<hostname>.yml 配置）：
+#   install_orca=true,  install_orca_serve=false → desktop：本地桌面端（安装 deb + AppArmor）
+#   install_orca=false, install_orca_serve=true  → server：仅部署 orca-serve + 会话 watcher（同样依赖 deb 二进制）
+#   install_orca=true,  install_orca_serve=true  → both：桌面端 + 服务端共存
+# SSH 隧道不属于本 role；远程桌面端的隧道由 roles/ssh-tunnel 部署。
 
 orca_version: "1.4.312"
 

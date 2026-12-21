@@ -60,7 +60,7 @@ cd roles/<role_name> && molecule test
 
 完整开关 / 版本 / 缓存 / 代理参数的导览表见 README「配置参数与功能」；权威源是 `inventory/group_vars/all.yml` 与 `inventory/machine_vars/<hostname>.yml`。
 
-- 可选组件开关：`install_nvidia`、`install_sddm`、`install_ags`、`install_dotfiles`、`install_fcitx5_rime_ice`、`install_voice_input`（需 API Key，缺失时 role 会 fail-fast 并提示控制台开通步骤）、`install_volume_control`、`install_orca`、`install_orca_serve`（默认 true；远程接入见 `roles/orca/docs/orca远程连接指南.md`）等
+- 可选组件开关：`install_nvidia`、`install_sddm`、`install_ags`、`install_dotfiles`、`install_fcitx5_rime_ice`、`install_voice_input`（需 API Key，缺失时 role 会 fail-fast 并提示控制台开通步骤）、`install_volume_control`、`install_orca` / `install_orca_serve`（桌面/服务端两开关对应 desktop/server/both，group_vars 默认 `true`/`false`，机器档案覆盖；见 `roles/orca/docs/orca远程连接指南.md`）、`install_ssh_tunnel`（`-L`/`-D` SSH 隧道 + SakuraFrp 认证预检，见 `roles/ssh-tunnel/README.md`）等
 - 版本标签：`ags_version`、`swww_version`、`wallust_version` 等（可用 `-e` 覆盖）
 - 构建与缓存：`build_dir`、`cache_dir`、`offline_mode`、`use_cache`
 - 代理（中国大陆用户）：代理值只在 `inventory/machine_vars/<hostname>.yml` 配置；group_vars 只放安全空回落。`proxy` role 最先运行并构建全局 `proxy_env`，**role 里所有外网任务都应挂 `environment: "{{ proxy_env }}"`**；`local` 模式先做端点 TCP 预检（不通即 fail-fast），`transparent`/`none` 刻意无视 shell 的 `*_PROXY` 环境变量

@@ -1,28 +1,43 @@
-# Orca 部署与远程连接指南（服务端 + 客户端）
+# Orca 部署与远程连接指南（desktop / server / both）
 
 > 形态：办公室工作机（Ubuntu 24.04，Orca server）← 家↔办公室唯一公网通道是 Sakurafrp 转发的 SSH → 家里 PC / MacBook（Orca client）。
-> 快照日期：2026-12-21。安装、会话门控与常驻服务以 `roles/orca` 当前实现为准；本文同时记录连接拓扑、远程恢复与排障。
+> 快照日期：2026-12-21。安装、会话门控与常驻服务以 `roles/orca` 当前实现为准；SSH 隧道由 `roles/ssh-tunnel` 独立部署。
 
 ## 1. 拓扑与角色分工
 
-```
+```text
 家（client）                         办公室（server）
 ┌──────────────────┐                ┌──────────────────────────────┐
 │ Orca 客户端 UI    │  ssh -L 隧道   │  orca-serve.service           │
 │ 127.0.0.1:7168 ───┼──(Sakurafrp)──▶│  127.0.0.1:6768（仅会话内）   │
 └──────────────────┘                │  worktree / 终端 / agent      │
-                                    │  ↑ session-watch 按会话起停   │
-                                    └──────────────────────────────┘
+  ↑ roles/ssh-tunnel                │  ↑ session-watch 按会话起停   │
+  ssh-tunnel-oxygen-orca.service    └──────────────────────────────┘
 ```
 
-- **同一份 Orca 包，两台机器各装一次**，不存在额外的 "Orca server 产品"。
+`roles/orca` 只负责 Orca 本体部署，用两个能力开关表达三类安装场景：
+
+| 场景 | `install_orca` | `install_orca_serve` | role 实施内容 |
+|---|---|---|---|
+| `desktop`（纯桌面端） | `true` | `false` | 安装 deb + AppArmor；停止并清理 `orca-serve` / watcher unit 与脚本 |
+| `server`（服务端） | `false` | `true` | 安装同一 deb（`orca-ide serve` 复用其二进制）+ AppArmor；部署 serve 与图形会话 watcher |
+| `both`（桌面 + 服务端共存） | `true` | `true` | 同时部署桌面端与 `orca-serve`；serve 端口不得与本机 SSH 隧道本地端口冲突 |
+
+当前机器档案分工：
+
+- **Oxygen（`both`）**：本地桌面 UI + `orca-serve`（`127.0.0.1:6768`），供远程客户端接入。
+- **Europa（`desktop`）**：远程桌面客户端，通过 `roles/ssh-tunnel` 的 `oxygen-orca`（`127.0.0.1:7168 → 127.0.0.1:6768`）连 Oxygen；本机不运行 `orca-serve`。
+
+补充原则：
+
+- **同一份 Orca deb，不存在额外的 "Orca server 产品"**；server-only 场景仍需安装 deb 才能运行 `orca-ide serve`。
 - 会话状态（项目、worktree、终端、agent 进程、登录态）全部在 **server** 端；client 只是 UI。
 - 家里合盖/断网/关客户端 → 办公室 agent 照跑；重连回到同一工作区。
-- `orca-serve` 不再开机自启：无图形会话时 watcher 会保持它停止，但 agent/终端所在的独立 daemon / terminal-host scope 不受影响。
+- `orca-serve` 不开机自启：无图形会话时 watcher 保持它停止；当前 serve 依赖图形会话，不是无头 headless 服务。
 
 ## 2. 部署配置方案（当前默认值）
 
-一键部署：
+部署命令（首次安装或版本变更需 `-K` 提权；root 任务已打 `privileged` tag，可在已就绪机器上用 `--skip-tags privileged` 跳过）：
 
 ```bash
 ansible-playbook playbooks/app.yml -K --tags orca
@@ -30,7 +45,8 @@ ansible-playbook playbooks/app.yml -K --tags orca
 
 | 项 | 当前值 | 说明 |
 |---|---|---|
-| 安装开关 | `install_orca=true`、`install_orca_serve=true` | 位于 `inventory/group_vars/all.yml`；关闭后者可只装桌面端 |
+| 安装开关 | `install_orca`、`install_orca_serve` | `group_vars/all.yml` 默认 `true` / `false`（安全回落为纯桌面端）；`machine_vars/<hostname>.yml` 按角色覆盖 |
+| 跨 role 端口校验 | `orca_serve_port` vs `ssh_tunnel_connections` | 本机启用 `install_orca_serve` 时，serve 端口不得与任何 SSH 隧道 `local_port` 相同 |
 | Orca 版本 | `orca_version: "1.4.312"` | 位于 `roles/orca/defaults/main.yml`；已装版本不一致会重装，升级时需同步更新架构对应的 sha256 |
 | 下载 | GitHub 直连 → `ghfast.top` → `gh-proxy.com` | 按 `amd64`/`arm64` 选择 deb 并校验 sha256；curl 挂全局 `proxy_env`，缓存于 `{{ cache_dir }}/orca` |
 | 监听 | `127.0.0.1:6768` | `orca_serve_bind` / `orca_serve_port`；只接受本机或 SSH 隧道连接 |
@@ -115,14 +131,29 @@ orca-ide pair --address 127.0.0.1:7168
 
 ### 4.1 隧道
 
-隧道入口端口**绝不能与 client 本机 Orca 的 6768 冲突**（任何跑着 Orca 的机器本地都有 server 监听 6768）：
+Linux 客户端由 **`roles/ssh-tunnel`** 统一部署，不在 `roles/orca` 内配置：
 
-```bash
-# 本地 7168 → 远端 127.0.0.1:6768
-ssh -N -L 127.0.0.1:7168:127.0.0.1:6768 <user>@<sakurafrp节点>:<SSH端口>
+```yaml
+# inventory/machine_vars/europa.yml
+install_ssh_tunnel: true
+ssh_tunnel_connections:
+  - id: oxygen-orca
+    ssh_host: Oxygen                 # ~/.ssh/config 指向 SakuraFrp Oxygen_SSH（frp-fan.com:18428）
+    mode: local
+    local_port: 7168                 # 客户端本地入口；不能与本机 orca_serve_port 相同
+    remote_host: 127.0.0.1
+    remote_port: 6768
+    auth_url: "https://frp-fan.com:18428/"
+    auth_pass_file: "~/.config/sakurafrp/oxygen-ssh-auth-pass"
 ```
 
-常驻化（Mac，LaunchAgent + autossh，`-M 0` 靠 ssh keepalive 探活）：
+```bash
+ansible-playbook playbooks/app.yml --tags ssh-tunnel
+```
+
+该 unit 在每次 SSH 启动前检查 SakuraFrp 访问认证页，frpc 重启清空授权缓存后会自动重新认证再建连；只保留 `-L` 正向转发，不做 `-R` 反向隧道。
+
+macOS 客户端不在 Ansible 管理范围内，可用 LaunchAgent + autossh（`-M 0` 靠 ssh keepalive 探活）：
 
 ```bash
 brew install autossh
@@ -200,27 +231,28 @@ Linux client 用 systemd user unit 包一层 `autossh -M 0 -N -L ...` 即可。
 
 ## 6. 安全边界
 
-- server 只绑 loopback；对外只有 SSH 通道，隧道入口在 client 本机。
-- **不要**把 Orca 端口经 frp 直接转发到公网（官方文档明令禁止）；pairing token 是访问凭证，不是传输层防护。
+- server 只绑 loopback；对外只有 SSH 通道，隧道入口在 client 本机；frpc 仅搬运 SSH 密文，本地解密发生在 sshd。
+- SakuraFrp 访问认证只是 frpc 入口的**源 IP 预检**（且 frpc 重启清空缓存），不能替代 SSH 的主机身份校验与端到端加密。
+- 2026-12-21 曾试验“SakuraFrp HTTPS 隧道 + 访问认证 + Orca pairing”直连：功能可用，但依赖 SakuraFrp 认证缓存与节点证书管理，已回退为纯 SSH 隧道。
 - 每客户端独立 token，撤销即断连；limit 与 linger 的取舍见 §2。
 
 ## 7. 与 Herdr 的关系
 
 Herdr（终端多路复用）解决同一需求的不同层面：client 直连 server 上的 TUI 会话。Orca 方案 = server 端会话内 runtime + client 图形化看板（多 worktree 并行、diff、手机接入）；serve 停止不杀独立 scope 中的 agent/终端，但 client 重连前仍需恢复图形会话。两者可共存：Herdr 仍在 SSH 链路上工作，Orca 终端里也能跑 `herdr`。
 
-## 8. 远程重启后的恢复链路（2026-12-18 定型）
+## 8. 远程重启后的恢复链路
 
-serve 已改为会话门控（§2）：重启后**没有任何图形会话时 serve 不在**。`orca-mesh.service`、GNOME Remote Desktop 与 wayvnc 均不属于 `roles/orca` 的安装范围；以下记录当前环境的配套恢复链路，其中 RDP/wayvnc 需另行一次性配置。
+serve 已改为会话门控（§2）：重启后**没有任何图形会话时 serve 不在**。GNOME Remote Desktop 与 wayvnc 不属于 `roles/orca` 的安装范围；以下记录配套恢复链路：
 
-1. **SSH 回家之路**：现有环境的 `orca-mesh.service` 需另行保证开机可用。Oxygen 上执行 `ssh -p 19098 xiao@127.0.0.1` 即进 Europa——远程重启后先用它确认机器状态、检查 watcher 与隧道日志。
-2. **图形登录**：Europa 使用 GDM + gnome-remote-desktop 的系统级 RDP "Remote Login"，设计上未登录即可连接 3389。以下命令由管理员按需执行，**不是 orca role 的自动任务**：
+1. **SSH 回家之路**：Oxygen 的 `Oxygen_SSH`（SakuraFrp `frp-fan.com:18428 → 127.0.0.1:22`）开机在线。从 Europa 执行 `ssh Oxygen` 进入 Oxygen，检查 watcher 与隧道日志。
+2. **图形登录**：使用 GNOME Remote Desktop 的系统级 RDP "Remote Login"，设计上未登录即可连接 3389。以下命令由管理员按需执行，**不是 orca role 的自动任务**：
    ```bash
    sudo grdctl --system rdp enable          # 生成证书并打开 3389 监听
    sudo grdctl --system rdp set-credentials <user> <密码>
    ss -tln | grep 3389                      # 验证在听
    ```
-   家里连法：Oxygen 上执行 `ssh -p 19098 -L 13389:127.0.0.1:3389 xiao@127.0.0.1`，再用 RDP 客户端连接 `localhost:13389`。RDP 登录选择 GNOME 会话即可，不必依赖 Hyprland over RDP。
+   家里连法：在 Europa 上通过 `ssh-tunnel` 或临时 `ssh Oxygen -L 13389:127.0.0.1:3389`，再用 RDP 客户端连接 `localhost:13389`。RDP 登录选择 GNOME 会话即可，不必依赖 Hyprland over RDP。
 3. **serve 自动起来**：RDP 登录创建会话 → wayland socket 出现 → watcher 通常在下一轮（约 3s）启动 serve → ExecStartPre 补齐并等待该会话的显示 → `ws://127.0.0.1:6768` 恢复监听。
-4. **Orca client 重连**：Oxygen 走原有 7168 隧道连回，回到同一工作区。
+4. **Orca client 重连**：Europa 的 `ssh-tunnel-oxygen-orca.service` 自动重连（若 Oxygen frpc 重启导致认证失效，会先自动重新认证），Orca 客户端回到 `127.0.0.1:7168` 对应工作区。
 
 应急补充：可选的 wayvnc（绑 `127.0.0.1:5900`、随会话启动）适用于“会话已在但要看屏幕”的场景，同样走 SSH 隧道转发；它不是 Orca 部署或会话门控的必需组件。logout 后 serve 会被 watcher 停止，agent/终端在独立 scope 里照跑；重新登录恢复图形会话后，serve 自动恢复，client 再重连。
