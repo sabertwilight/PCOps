@@ -149,7 +149,7 @@ scripts/uninstall.sh  # 引导式卸载
 | `configure_proxy` | `false` | 仅 gate apt/git 代理落盘；代理端点与模式在机器档案中定义 |
 | `offline_mode` / `use_cache` | `false` / `true` | 离线安装与缓存策略（`cache_dir` 默认 `~/.cache/hyprland-ansible/`） |
 
-版本覆盖（`-e` 可改）：`ags_version`、`swww_version`、`rofi_wayland_version`、`nwg_look_version`、`nwg_displays_version`、`swappy_version`、`wallust_version`、`yq_version`、`jq_version`、`feeluown_version`。
+版本覆盖（`-e` 可改）：`ags_version`、`swww_version`、`rofi_wayland_version`、`nwg_look_version`、`nwg_displays_version`、`swappy_version`、`wallust_version`、`yq_version`、`jq_version`、`feeluown_version`、`waybar_version`（PPA apt 包，钉精确版本，置空回落为不钉）。
 
 功能入口按 tag 选择：`app.yml`（`ai ai-balance app bambu-print chat database dev diagram dida docker fastfetch fcitx filezilla firefox ime-update kind kubectl music notes openscad orca proxy rime scc ssh-tunnel util voice`）、`hyprland.yml`（`core nvidia sddm dotfiles zsh gtk themes bluetooth thunar ags fcitx volume proxy` 等）。完整清单用 `--list-tags` 查看。
 

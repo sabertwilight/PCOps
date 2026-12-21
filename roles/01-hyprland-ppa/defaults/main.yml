@@ -6,6 +6,7 @@ hyprland_ppa_packages:
   - hyprlock
   - hyprsunset
   - hyprpicker
-  - waybar
+  # waybar 钉死到 waybar_version（all.yml），空值回落为不钉版本
+  - "{{ 'waybar=' ~ waybar_version if waybar_version | default('', true) | length > 0 else 'waybar' }}"
   - hyprwayland-scanner
   - xdg-desktop-portal-hyprland

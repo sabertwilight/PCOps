@@ -50,6 +50,9 @@ wallust_version: "v3.2.0"
 yq_version: "v4.35.1"
 jq_version: "1.7.1"
 feeluown_version: ""
+# waybar 是 PPA apt 包，钉精确版本；置空回落为不钉版本（跟随 PPA），升级前见
+# roles/ai-balance/docs/waybar-module.md「运维注意」的验证步骤
+waybar_version: "0.16.0-1ppa1"
 
 # ===========================================
 # 用户配置

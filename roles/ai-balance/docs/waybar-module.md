@@ -33,3 +33,21 @@ Waybar 模块内容（定义/布局项/样式）归 chezmoi dotfiles 仓库管�
 - 入口脚本 `ai-balance --waybar` 汇总各平台脚本输出并缓存原始数据，交给 `waybar.py` 按当前 10 秒时间片选择平台并渲染 Waybar JSON。
 - 多显示器时 Waybar 会为每个输出各执行一次模块；`--waybar` 使用文件锁 + 300 秒原始数据缓存（`~/.cache/ai-balance/waybar-data.json`）避免重复请求及 Kimi refresh token 并发轮换竞态。
 - 普通 `ai-balance` 表格模式不受缓存影响。
+
+## 运维注意
+
+### 重载方式：勿用 `kill -HUP`
+
+waybar 0.14.0 实测对 SIGHUP 重载直接崩溃——整栏消失、无自动恢复（2026-12-17 排查中复现两次）；0.16.0 未验证 HUP 行为。改配置/样式后的重载一律整栏重启：
+
+```bash
+pkill waybar; sleep 1; nohup waybar >/dev/null 2>&1 &
+```
+
+开机启动归 chezmoi dotfiles（`Startup_Apps.conf.tmpl`：等 `org.freedesktop.portal.Desktop` 总线名出现再 `exec waybar`，日志落 `~/.cache/waybar-boot.log`）。另注意 cava/playerctl/swaync 是各 waybar 实例的子进程，杀旧栏后留下读管道的孤儿进程会无视 TERM，需按进程树区分孤儿与存活实例后清理。
+
+### 版本钉死
+
+waybar 由 `01-hyprland-ppa` role 按 `inventory/group_vars/all.yml` 的 `waybar_version` 精确安装（当前 `0.16.0-1ppa1`；置空则跟随 PPA 最新）。
+
+背景：0.14.0 存在全栏 tooltip 失效缺陷——`hyprland/window` 模块与抽屉组共存时，高频模块更新堵死 GTK 主循环（上游 [#4917](https://github.com/Alexays/Waybar/issues/4917)），叠加每次刷新 `set_tooltip_markup()` 重置 GTK 悬停状态（[#4900](https://github.com/Alexays/Waybar/pull/4900)，修复首发于 0.16.0）。表现为 ai-balance、时钟日历、dida 任务列表等所有 tooltip 不弹出，重启后几分钟内复发；2026-12-17 经二分定位后升级 0.16.0 根治。改 `waybar_version` 升级前，先装新版整栏重启，实测 tooltip（ai-balance 汇总表、时钟年历）与 cava 渲染、并模拟负载复测无退化，再落版本号。
