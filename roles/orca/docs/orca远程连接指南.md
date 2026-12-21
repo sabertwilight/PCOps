@@ -171,6 +171,32 @@ Linux client 用 systemd user unit 包一层 `autossh -M 0 -N -L ...` 即可。
 | `ss` 里 6768 变成 `0.0.0.0` | 桌面 App 参与 host 或首次网络 pair 撑开监听面 | 退出桌面 App 的 Share；serve unit 带 `--bind 127.0.0.1` 重启；别在桌面 App 点 Share this computer |
 | 内存上限查不到（`MemoryMax=infinity`） | limit 只在 terminal host（PTY daemon）启动时读取，serve 重启不换它 | 重启 terminal host（或整机重启）后才生效；daemon 日志应有 `terminal-memory-limits applied` |
 | agent 登录缺失 | 登录态不做跨机同步 | 在 server 端 `orca-ide account add --agent claude/codex` 逐个注册 |
+| 6768 不监听，日志反复刷 `Not starting: Orca serve failed 6 times in 15 minutes…` | 触发 Orca 内置 supervisor 熔断（give-up）：15 分钟内退出码 1 满 6 次后，同 build 不再自动拉起；watcher 每 3s 重试也只是空转 | 先修首次失败根因，再清 give-up 状态（升级到新 build 也会自动失效），步骤见 §5.1 |
+
+### 5.1 serve give-up 熔断与恢复（2026-12-21 实测）
+
+**识别**：`ss -tln | grep 6768` 无监听，`orca-serve.service` 显示 `active` 但几秒内退出或卡在 `activating (start-pre)`；`journalctl --user -u orca-serve.service` 反复出现：
+
+```text
+[serve] Not starting: Orca serve failed 6 times in 15 minutes; the supervisor stopped restarting it. Last failure: exited with code 1 Fix the cause, then run `orca serve service install` again (or, outside a service, `orca serve --supervise --force` once).
+```
+
+**根因**：Orca 内置监护进程在 15 分钟内累计 6 次 `exited with code 1` 后停止重启，把 `gaveUp` 写入 `~/.config/orca/serve-supervisor-brake.json`（按 `/opt/Orca/orca-ide` 的 build 记录）。此后即使图形会话已恢复，同一 build 下每次 `start` 仍直接退出；有会话时 watcher 每 3s `start` 一次，形成空转。2026-12-20 实测：旧 X server `:0` 断开（`XIO: fatal IO error 13`），日志报 `DISPLAY=:0 is not verifiably live` 连续失败 6 次触发熔断；重新登录后 `:0` 已恢复，serve 仍持续熔断，升级到 `1.4.312`（build 变化）后才自动恢复。
+
+**恢复步骤**：
+
+1. **先修根因**：往前翻日志，找到第一次 `restarting in 1s` 之前的真实报错。若是 `DISPLAY=:0 is not verifiably live`，先确认图形会话已登录，且 `systemctl --user show-environment` 的 `DISPLAY` / `WAYLAND_DISPLAY` 指向活 socket（`/tmp/.X11-unix/X*`、`/run/user/<uid>/wayland-*`），否则清完熔断还会再次触发。
+2. **清除 give-up 状态**（按场景选一）：
+   - **前台强制执行一次（不改 unit，推荐）**：必须先停 watcher——只要 wayland socket 存在且 serve 非 `active`，watcher 每 3s 就会 `start orca-serve.service`，与前台进程抢 6768 端口和单例锁：
+     ```bash
+     systemctl --user stop orca-serve-session-watch.service
+     /usr/bin/orca-ide serve --supervise --force --no-pairing --bind 127.0.0.1 --port 6768
+     # 看到 "Orca server ready" 后按 Ctrl+C 退出前台进程
+     systemctl --user start orca-serve-session-watch.service
+     ```
+   - **用安装器重置 unit**：执行 `/usr/bin/orca-ide serve service install --port 6768 --bind 127.0.0.1 --command /usr/bin/orca-ide` 会重建 unit 并清掉 give-up，但会覆盖 role 钉住的 `ExecStart` / `ExecStartPre` / `Environment`，之后必须补跑 `ansible-playbook playbooks/app.yml -K --tags orca` 恢复配置。
+   - **恰逢版本升级**：安装新 build 的 deb 后，旧 build 的 `gaveUp` 记录自动失效（2026-12-21 升 `1.4.312` 实测），无需手动清理。
+3. **复核**：按 §2.3 确认 `orca-serve.service` 稳定 `active`（`NRestarts=0`）、watcher `active`，且 `ss -tln | grep 6768` 仅监听 `127.0.0.1:6768`。
 
 ## 6. 安全边界
 
