@@ -1,69 +1,100 @@
-# Orca 远程连接指南（服务端 + 客户端）
+# Orca 部署与远程连接指南（服务端 + 客户端）
 
-> 形态：办公室工作机（Ubuntu 24.04，Orca server）← 家↔办公室唯一网络通道是 Sakurafrp 转发的 SSH → 家里 PC / MacBook（Orca client）。
-> 快照日期：2026-12-11。安装与常驻服务由 `roles/orca` 固化，本文只讲**连接拓扑与排障**。
+> 形态：办公室工作机（Ubuntu 24.04，Orca server）← 家↔办公室唯一公网通道是 Sakurafrp 转发的 SSH → 家里 PC / MacBook（Orca client）。
+> 快照日期：2026-12-21。安装、会话门控与常驻服务以 `roles/orca` 当前实现为准；本文同时记录连接拓扑、远程恢复与排障。
 
 ## 1. 拓扑与角色分工
 
 ```
 家（client）                         办公室（server）
-┌──────────────────┐                ┌────────────────────────────┐
-│ Orca 客户端 UI    │  ssh -L 隧道   │  orca-serve.service         │
-│ 127.0.0.1:7168 ───┼──(Sakurafrp)──▶│  127.0.0.1:6768 (仅 loopback)│
-└──────────────────┘                │  worktree / 终端 / agent    │
-                                    └────────────────────────────┘
+┌──────────────────┐                ┌──────────────────────────────┐
+│ Orca 客户端 UI    │  ssh -L 隧道   │  orca-serve.service           │
+│ 127.0.0.1:7168 ───┼──(Sakurafrp)──▶│  127.0.0.1:6768（仅会话内）   │
+└──────────────────┘                │  worktree / 终端 / agent      │
+                                    │  ↑ session-watch 按会话起停   │
+                                    └──────────────────────────────┘
 ```
 
 - **同一份 Orca 包，两台机器各装一次**，不存在额外的 "Orca server 产品"。
 - 会话状态（项目、worktree、终端、agent 进程、登录态）全部在 **server** 端；client 只是 UI。
 - 家里合盖/断网/关客户端 → 办公室 agent 照跑；重连回到同一工作区。
+- `orca-serve` 不再开机自启：无图形会话时 watcher 会保持它停止，但 agent/终端所在的独立 daemon / terminal-host scope 不受影响。
 
-## 2. 服务端（办公室工作机）
+## 2. 部署配置方案（当前默认值）
 
-一键（role 自动完成以下全部）：
+一键部署：
 
 ```bash
 ansible-playbook playbooks/app.yml -K --tags orca
 ```
 
-role 做的事（对应 `roles/orca/tasks/main.yml` 的 serve block）：
+| 项 | 当前值 | 说明 |
+|---|---|---|
+| 安装开关 | `install_orca=true`、`install_orca_serve=true` | 位于 `inventory/group_vars/all.yml`；关闭后者可只装桌面端 |
+| Orca 版本 | `orca_version: "1.4.304"` | 位于 `roles/orca/defaults/main.yml`；已装版本不一致会重装，升级时需同步更新架构对应的 sha256 |
+| 下载 | GitHub 直连 → `ghfast.top` → `gh-proxy.com` | 按 `amd64`/`arm64` 选择 deb 并校验 sha256；curl 挂全局 `proxy_env`，缓存于 `{{ cache_dir }}/orca` |
+| 监听 | `127.0.0.1:6768` | `orca_serve_bind` / `orca_serve_port`；只接受本机或 SSH 隧道连接 |
+| 终端内存上限 | `ORCA_TERMINAL_MEMORY_MAX=16G` | 每个终端使用独立 systemd user scope；terminal host 启动时读取 |
+| 显示等待预算 | `orca_serve_display_wait_max: 180` | 显示就绪后再等待 2s；超时失败并交给 systemd 重试，不回退 Xvfb |
+| 用户常驻 | `loginctl enable-linger <user>` | 让 user manager 开机运行 watcher；不代表 `orca-serve` 开机自启 |
 
-| 项 | 值/命令 |
+### 2.1 桌面端与系统依赖
+
+- 安装官方 deb 到 `/opt/Orca`，命令入口为 `/usr/bin/orca-ide`。
+- 从 `/opt/Orca/resources/apparmor-profile` 部署 `/etc/apparmor.d/orca-ide` 并 reload AppArmor；这是 Ubuntu 24.04 userns 限制下启动 Electron 的必需项。
+- `orca-serve` unit 仅在不存在时通过 `/usr/bin/orca-ide serve service install --port 6768 --bind 127.0.0.1 --command /usr/bin/orca-ide` 创建；之后由 role 固定关键配置，避免重装 unit 清掉 serve 的 give-up 状态。
+
+### 2.2 部署文件与 serve 单元
+
+| 文件 | 用途 |
 |---|---|
-| systemd user 服务 | `/usr/bin/orca-ide serve service install --port 6768 --bind 127.0.0.1 --command /usr/bin/orca-ide`（仅 unit 不存在时；跑 `orca serve --supervise --no-pairing`） |
-| ExecStart | role 整行钉住：`/usr/bin/orca-ide serve --supervise --no-pairing --bind 127.0.0.1 --port 6768`（改端口/地址只重写这一行，不重装 unit） |
-| ExecStartPre | 等 wayland socket 就绪再拉 UI：脚本 `~/.config/orca/bin/serve-display-wait.sh`（预算 180s，就绪后停留 2s 让 import-environment/模拟器落定）。缺 `WAYLAND_DISPLAY` 时从 `$XDG_RUNTIME_DIR` 现场发现 socket 并 `systemctl --user set-environment` 补齐（含发现 XWayland 的 DISPLAY，兼容 RDP GNOME 会话）；超时 fail 交给 systemd 重试，**绝不 fallback Xvfb**。防两类抢跑竞态——logout→login（2026-12-17）与开机早于登录（2026-12-18），UI 赶在可用显示之前会落 Xvfb 成无窗实例且握死单例锁，表现为点桌面图标打不开 |
-| 监听范围 | `--bind 127.0.0.1`（`orca_serve_bind`） |
-| 终端内存上限 | `ORCA_TERMINAL_MEMORY_MAX=16G`（每终端独立 systemd user scope） |
-| 其他 Environment | `ORCA_SERVE_GPU=1`、`ELECTRON_OZONE_PLATFORM_HINT=wayland`、`GTK_IM_MODULE/QT_IM_MODULE/XMODIFIERS=fcitx`（`orca_serve_env`） |
-| 会话联动（2026-12-18 设计决策） | **放弃开机自启**：serve 摘出 default.target，由常驻 watcher `orca-serve-session-watch.service` 每 3s 向"存在 wayland socket"收敛——有会话未运行→start；显示换代（serve 早于当前 socket）→restart；无会话→stop（不给监护进程内部重启出无窗僵尸的机会）。agent/终端在独立 daemon/terminal-host scope，serve 停了照跑。不用 .path unit 的原因（systemd 255 无 PathChangedGlob，运行时目录太吵）见 assets 脚本头注释 |
-| 保活 | `loginctl enable-linger <user>`（user manager 开机即活：watcher 与 orca-mesh 反向隧道依赖它；serve 本身只随会话起停） |
+| `~/.config/systemd/user/orca-serve.service` | Orca serve 本体；role 将其设为 `disabled`，不挂 `default.target` |
+| `~/.config/orca/bin/serve-display-wait.sh` | `ExecStartPre` 显示等待脚本，mode `0755` |
+| `~/.config/orca/bin/serve-session-watch.sh` | 会话门控循环，mode `0755` |
+| `~/.config/systemd/user/orca-serve-session-watch.service` | 由 role 模板生成，mode `0644`；`enabled` 且 `started`，`WantedBy=default.target`，`Restart=on-failure`、`RestartSec=5` |
 
-手工等价命令（不跑 ansible 时）：
+role 固定的 serve 关键配置（`<home>` 部署时展开为 `ansible_user_dir`）：
 
-```bash
-/usr/bin/orca-ide serve service install --port 6768 --bind 127.0.0.1 --command /usr/bin/orca-ide
-# 然后编辑 ~/.config/systemd/user/orca-serve.service：
-#   ExecStartPre=/bin/sh ~/.config/orca/bin/serve-display-wait.sh 180
-#     ↑ 脚本随 role 部署（roles/orca/files/assets/），等 wayland socket 就绪再拉 UI，
-#       缺 WAYLAND_DISPLAY 时 set-environment 现场补齐；超时 fail 交给 systemd 重试
-# 会话联动（2026-12-18）：serve 不再开机自启，由 watcher 随图形会话起停
-systemctl --user disable orca-serve   # 摘出 default.target
-cp <role>/assets/orca-serve-session-watch.sh ~/.config/orca/bin/
-#   另部署 orca-serve-session-watch.service（Type=simple 跑上面的脚本，常驻收敛），
-#   systemctl --user enable --now orca-serve-session-watch
-#   ExecStart=/usr/bin/orca-ide serve --supervise --no-pairing --bind 127.0.0.1 --port 6768
-#   Environment=ORCA_TERMINAL_MEMORY_MAX=16G
-#   Environment=ORCA_SERVE_GPU=1
-#   Environment=ELECTRON_OZONE_PLATFORM_HINT=wayland
-#   Environment=GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
-#     ↑ Orca serve 界面是 systemd 拉起的 XWayland Electron（--ozone-platform=x11），
-#       不带这三个变量没有输入法通道，切到雾凇拼音不出候选框（2026-12-11 实测）
-systemctl --user daemon-reload && systemctl --user restart orca-serve
-loginctl enable-linger $USER
+```ini
+ExecStartPre=/bin/sh <home>/.config/orca/bin/serve-display-wait.sh 180
+ExecStart=/usr/bin/orca-ide serve --supervise --no-pairing --bind 127.0.0.1 --port 6768
+Environment=ORCA_TERMINAL_MEMORY_MAX=16G
+Environment=ORCA_SERVE_GPU=1
+Environment=ELECTRON_OZONE_PLATFORM_HINT=wayland
+Environment=GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
 ```
 
-验证：`ss -tln | grep 6768` 必须是 `127.0.0.1:6768`，**不能是 `0.0.0.0`**。
+最后一行是 systemd 拉起的 XWayland Electron 使用 fcitx5 的输入法通道，缺少时切到雾凇拼音可能不出候选框。修改端口或监听地址只需调整 role 变量，不必重装 unit。
+
+### 2.3 会话门控与预期状态
+
+`serve-display-wait.sh` 在拉 UI 前等待可用 wayland socket；若 socket 已出现但 manager env 尚未 import，会现场发现并执行 `systemctl --user set-environment` 补齐 `WAYLAND_DISPLAY`，同时按实际 XWayland socket 补齐 `DISPLAY`，兼容 RDP GNOME 会话。该步骤处理 logout→login 与开机早于登录两条抢跑路径，避免 Electron 落成无窗实例并握死单例锁。
+
+常驻 `orca-serve-session-watch.service` 每 3s 检查 `/run/user/<uid>/wayland-*`：
+
+- 有会话且 serve 未运行 → `start`。
+- serve 活跃但早于当前最新 socket → `restart`，避免旧实例挂死显示。
+- 无会话且 serve 活跃 → `stop`；干净停止不触发 `Restart=`，也不给监护进程内部重启出无窗实例的机会。
+- 其余情况不动作。首次部署或 playbook 运行时已有会话，role 也会在 serve 未运行时补一次 `start`。
+
+不用 `.path` unit：Ubuntu 24.04 的 systemd 255 没有 `PathChangedGlob`，而 `PathExistsGlob` 盯繁忙的 runtime dir 会频繁误触发；常驻 watcher 是当前的可靠实现。
+
+| 场景 | session watcher | `orca-serve.service` | `6768` |
+|---|---|---|---|
+| 开机且无图形会话（linger 已开启） | `active` | `inactive` | 不监听 |
+| 本地或 RDP 图形会话已建立 | `active` | 显示等待通过后 `active` | 必须为 `127.0.0.1:6768`，不能是 `0.0.0.0` |
+| logout / 图形会话结束 | `active` | 被 watcher 停止 | 关闭 |
+| 显示换代 | `active` | 被 watcher 重启并挂到新显示 | 恢复 loopback 监听 |
+
+部署后检查：
+
+```bash
+systemctl --user is-enabled orca-serve.service                  # 期望 disabled
+systemctl --user is-active orca-serve-session-watch.service     # 期望 active
+systemctl --user is-active orca-serve.service                   # 会话内 active；无会话 inactive
+loginctl show-user "$USER" -p Linger                             # 期望 Linger=yes
+ss -tln | grep 6768                                              # 会话内期望 127.0.0.1:6768
+```
 
 ## 3. 配对（发访问链接）
 
@@ -134,7 +165,7 @@ Linux client 用 systemd user unit 包一层 `autossh -M 0 -N -L ...` 即可。
 
 | 症状 | 根因 | 解法 |
 |---|---|---|
-| 开机/登录后点桌面图标打不开（服务 active、6768 在听） | UI 抢在可用显示之前起来：落 Xvfb 成无窗实例还握死单例锁（2026-12-17/18 两条路径实测：logout→login 与开机早于登录） | 已结构性根治（§2 ExecStartPre 等待 + 会话联动 watcher）；若遇旧实例残留：`systemctl --user restart orca-serve` 或等 watcher 下一轮收敛 |
+| 开机/登录后点桌面图标打不开（服务 active、6768 在听） | UI 抢在可用显示之前起来：落 Xvfb 成无窗实例还握死单例锁（2026-12-17/18 两条路径实测：logout→login 与开机早于登录） | 已通过 §2 显示等待 + 会话门控处理；有图形会话时可 `systemctl --user restart orca-serve` 清理旧实例，无会话时先恢复会话，或等 watcher 下一轮收敛 |
 | `could not request local forwarding` | client 本机 Orca 已占 127.0.0.1:6768，ssh 绑定失败 | 隧道换本地端口（如 7168），并重新 pair |
 | Add server 提示“此链接指向此设备” | 链接 endpoint 是 127.0.0.1:6768，client 探测到的应答者是它自己（隧道没起来/被占） | 同上：换端口 + 新链接 |
 | `ss` 里 6768 变成 `0.0.0.0` | 桌面 App 参与 host 或首次网络 pair 撑开监听面 | 退出桌面 App 的 Share；serve unit 带 `--bind 127.0.0.1` 重启；别在桌面 App 点 Share this computer |
@@ -149,21 +180,21 @@ Linux client 用 systemd user unit 包一层 `autossh -M 0 -N -L ...` 即可。
 
 ## 7. 与 Herdr 的关系
 
-Herdr（终端多路复用）解决同一需求的不同层面：client 直连 server 上的 TUI 会话。Orca 方案 = server 端常驻 runtime + client 图形化看板（多 worktree 并行、diff、手机接入）。两者可共存：Herdr 仍在 SSH 链路上工作，Orca 终端里也能跑 `herdr`。
+Herdr（终端多路复用）解决同一需求的不同层面：client 直连 server 上的 TUI 会话。Orca 方案 = server 端会话内 runtime + client 图形化看板（多 worktree 并行、diff、手机接入）；serve 停止不杀独立 scope 中的 agent/终端，但 client 重连前仍需恢复图形会话。两者可共存：Herdr 仍在 SSH 链路上工作，Orca 终端里也能跑 `herdr`。
 
 ## 8. 远程重启后的恢复链路（2026-12-18 定型）
 
-serve 已改为会话门控（§2）：重启后**没有任何图形会话时 serve 不在**，远程恢复按以下链路走：
+serve 已改为会话门控（§2）：重启后**没有任何图形会话时 serve 不在**。`orca-mesh.service`、GNOME Remote Desktop 与 wayvnc 均不属于 `roles/orca` 的安装范围；以下记录当前环境的配套恢复链路，其中 RDP/wayvnc 需另行一次性配置。
 
-1. **SSH 回家之路**：`orca-mesh.service` 开机自启（linger），Oxygen 上 `ssh -p 19098 xiao@127.0.0.1` 即进 Europa——远程重启后第一步用它确认机器状态、看日志。
-2. **图形登录**：Europa 用 GDM + gnome-remote-desktop（系统级 RDP "Remote Login"，设计上未登录即可连 3389）。**启用**（需 root，凭据自定）：
+1. **SSH 回家之路**：现有环境的 `orca-mesh.service` 需另行保证开机可用。Oxygen 上执行 `ssh -p 19098 xiao@127.0.0.1` 即进 Europa——远程重启后先用它确认机器状态、检查 watcher 与隧道日志。
+2. **图形登录**：Europa 使用 GDM + gnome-remote-desktop 的系统级 RDP "Remote Login"，设计上未登录即可连接 3389。以下命令由管理员按需执行，**不是 orca role 的自动任务**：
    ```bash
    sudo grdctl --system rdp enable          # 生成证书并打开 3389 监听
    sudo grdctl --system rdp set-credentials <user> <密码>
    ss -tln | grep 3389                      # 验证在听
    ```
-   家里连法：Oxygen 上 `ssh -p 19098 -L 13389:127.0.0.1:3389 xiao@127.0.0.1`，然后 RDP 客户端连 `localhost:13389`。RDP 登录选 GNOME 会话即可（不必赌 Hyprland over RDP）。
-3. **serve 自动起来**：RDP 登录创建会话 → wayland socket 出现 → watcher（§2）≤3s 内 start serve → ExecStartPre 挂上该会话的显示 → `ws://127.0.0.1:6768` 恢复监听。
+   家里连法：Oxygen 上执行 `ssh -p 19098 -L 13389:127.0.0.1:3389 xiao@127.0.0.1`，再用 RDP 客户端连接 `localhost:13389`。RDP 登录选择 GNOME 会话即可，不必依赖 Hyprland over RDP。
+3. **serve 自动起来**：RDP 登录创建会话 → wayland socket 出现 → watcher 通常在下一轮（约 3s）启动 serve → ExecStartPre 补齐并等待该会话的显示 → `ws://127.0.0.1:6768` 恢复监听。
 4. **Orca client 重连**：Oxygen 走原有 7168 隧道连回，回到同一工作区。
 
-应急补充：wayvnc（绑 127.0.0.1:5900，随会话启动）可用于"会话已在但要看屏幕"的场景，同样走 SSH 隧道转发。logout 后 serve 会被 watcher 停掉——agent/终端在独立 scope 里照跑，重连即回。
+应急补充：可选的 wayvnc（绑 `127.0.0.1:5900`、随会话启动）适用于“会话已在但要看屏幕”的场景，同样走 SSH 隧道转发；它不是 Orca 部署或会话门控的必需组件。logout 后 serve 会被 watcher 停止，agent/终端在独立 scope 里照跑；重新登录恢复图形会话后，serve 自动恢复，client 再重连。
