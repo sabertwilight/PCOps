@@ -26,11 +26,20 @@ orca_serve_unit: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve.service
 # 改端口/监听地址只需改上面两个变量，role 会重写这一行，不必重装 unit
 orca_serve_exec_start: "{{ orca_serve_command }} serve --supervise --no-pairing --bind {{ orca_serve_bind }} --port {{ orca_serve_port }}"
 
-# ExecStartPre：等 wayland socket 就绪再拉 UI。logout→login 切换期 serve 自动重启
-# 可能赶在 compositor 之前（2026-12-17 实测早 7 秒），窗口建不出还握死单例锁；
-# 无图形会话时 WAYLAND_DISPLAY 为空直接放行，不拖慢 headless/开机自启
-orca_serve_exec_start_pre: >-
-  /bin/sh -c 'i=0; while [ -n "$WAYLAND_DISPLAY" ] && [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && [ "$i" -lt 60 ]; do sleep 1; i=$((i+1)); done; sleep 2'
+# ExecStartPre：拉 UI 前等可用图形显示（脚本见 files/assets/orca-serve-display-wait.sh）。
+# 设计决策（2026-12-18）：放弃"开机自活"，serve 生命周期完全跟随图形会话
+# （orca-serve-session-watch.path 联动起停，serve 不再挂 default.target）。
+# 本脚本兜住"socket 已出现但 manager env 尚未 import"的竞态：现场发现 socket
+# 并 set-environment 补齐；超时 fail 交给 systemd 重试，绝不 fallback Xvfb——
+# UI 抢跑会变无窗实例且握死单例锁，点图标打不开（2026-12-17/18 两次实测）。
+# 预算 180s：StartLimitBurst=5/900s 限制下约 4 次失败不触顶
+orca_serve_display_wait_max: 180
+orca_serve_display_wait_script: "{{ ansible_user_dir }}/.config/orca/bin/serve-display-wait.sh"
+orca_serve_exec_start_pre: "/bin/sh {{ orca_serve_display_wait_script }} {{ orca_serve_display_wait_max }}"
+
+# 会话联动 watcher（见 files/assets/orca-serve-session-watch.sh 与 templates/）
+orca_serve_session_watch_script: "{{ ansible_user_dir }}/.config/orca/bin/serve-session-watch.sh"
+orca_serve_session_watch_unit: "{{ ansible_user_dir }}/.config/systemd/user/orca-serve-session-watch.service"
 
 # role 钉住的 Environment 行（installer 只写 PATH 与 ORCA_USER_DATA_PATH）
 # 每项是一条 Environment= 赋值；regexp 取第一个 '=' 之前的键名

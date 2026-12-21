@@ -125,10 +125,18 @@
         regexp: '^ExecStart='
       notify: Restart orca serve
 
-    # 登录切换竞态（2026-12-17 实测）：logout 杀掉旧会话后 serve 自动重启，UI
-    # 赶在 compositor 之前起来（早 7 秒），显示初始化失败后窗口建不出来，但握着
-    # 单例锁，点桌面图标只会转发给无窗实例。等 wayland socket 就绪再启动；
-    # 无图形会话（开机未登录）时 WAYLAND_DISPLAY 为空直接放行，不拖慢 headless
+    # 开机自启/logout 切换抢跑 compositor 的竞态（2026-12-17、2026-12-18 各踩一次）：
+    # UI 赶在可用显示之前起来会落 Xvfb 成无窗实例，还握死单例锁，点桌面图标只会
+    # 转发给它，表现为打不开。ExecStartPre 交给等待脚本：等 socket、缺变量时
+    # set-environment 补齐 manager env；超时 fail 交给 systemd 重试（配合下面的
+    # 会话联动 watcher，serve 只在会话内运行，不做 headless fallback）
+    - name: Deploy serve display wait script
+      ansible.builtin.copy:
+        src: assets/orca-serve-display-wait.sh
+        dest: "{{ orca_serve_display_wait_script }}"
+        mode: '0755'
+      notify: Restart orca serve
+
     - name: Pin orca serve ExecStartPre display wait
       ansible.builtin.lineinfile:
         path: "{{ orca_serve_unit }}"
@@ -145,6 +153,25 @@
       loop: "{{ orca_serve_env }}"
       notify: Restart orca serve
 
+    # 会话联动（2026-12-18 设计决策：放弃开机自启）。serve 的起停跟随图形会话：
+    # 常驻 watcher 每 3s 收敛一次（有会话且未运行→start；显示换代→restart；
+    # 无会话→stop，杜绝监护进程内部重启出无窗实例握死单例锁）。不用 .path unit
+    # 的原因见 assets/orca-serve-session-watch.sh 头注释（systemd 255 限制）。
+    # 远程重启恢复链路见 docs/orca远程连接指南.md §8
+    - name: Deploy serve session watch script
+      ansible.builtin.copy:
+        src: assets/orca-serve-session-watch.sh
+        dest: "{{ orca_serve_session_watch_script }}"
+        mode: '0755'
+      notify: Restart orca serve session watch
+
+    - name: Deploy serve session watcher unit
+      ansible.builtin.template:
+        src: orca-serve-session-watch.service.j2
+        dest: "{{ orca_serve_session_watch_unit }}"
+        mode: '0644'
+      notify: Restart orca serve session watch
+
     - name: Check linger status
       ansible.builtin.command:
         cmd: loginctl show-user {{ ansible_user_id }} -p Linger
@@ -152,15 +179,48 @@
       changed_when: false
       check_mode: false
 
-    - name: Enable linger so serve survives logout
+    # linger 保持开启：user manager 开机即活，watcher（盯 socket）与 orca-mesh
+    # （SSH 反向隧道，远程重启后回家之路）都依赖它；serve 本身不再开机自启
+    - name: Enable linger so user manager runs at boot
       ansible.builtin.command:
         cmd: loginctl enable-linger {{ ansible_user_id }}
       when: orca_linger.stdout != 'Linger=yes'
       changed_when: true
 
-    - name: Ensure orca serve is enabled and running
+    # serve 摘出 default.target：开机不起，等 watcher 在首个图形会话时拉起
+    - name: Disable orca serve boot autostart
       ansible.builtin.systemd_service:
         name: orca-serve
         scope: user
+        enabled: false
+
+    - name: Enable and start serve session watcher
+      ansible.builtin.systemd_service:
+        name: orca-serve-session-watch.service
+        scope: user
         enabled: true
         state: started
+
+    # 首次部署/会话已存在时兜底：有会话且 serve 未运行才 start，幂等
+    - name: Check orca serve active state
+      ansible.builtin.command:
+        cmd: systemctl --user is-active orca-serve.service
+      register: orca_serve_state
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Find live wayland sockets
+      ansible.builtin.find:
+        paths: "/run/user/{{ ansible_user_uid }}"
+        patterns: 'wayland-*'
+        file_type: socket
+      register: orca_wayland_sockets
+      changed_when: false
+      check_mode: false
+
+    - name: Start orca serve for the active session
+      ansible.builtin.command:
+        cmd: systemctl --user start orca-serve.service
+      when: orca_serve_state.stdout != 'active' and orca_wayland_sockets.matched | int > 0
+      changed_when: true

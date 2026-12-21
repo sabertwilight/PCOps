@@ -1,0 +1,14 @@
+[Unit]
+Description=Orca serve session gate (converge serve state with graphical session presence)
+# 会话联动设计（2026-12-18）：放弃开机自启后，serve 的起停完全由图形会话驱动。
+# 常驻轻量 watcher 每 3s 收敛一次 serve 状态，绝大多数迭代是 no-op。不用 .path
+# unit 的原因见 files/assets/orca-serve-session-watch.sh 头注释（systemd 255 限制）。
+
+[Service]
+Type=simple
+ExecStart=/bin/sh {{ orca_serve_session_watch_script }}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

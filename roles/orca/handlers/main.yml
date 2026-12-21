@@ -12,3 +12,11 @@
     scope: user
     state: restarted
     daemon_reload: true
+
+# watcher 脚本/unit 变化后重载并重启 watcher（serve 本身交给 watcher 按会话状态收敛）
+- name: Restart orca serve session watch
+  ansible.builtin.systemd_service:
+    name: orca-serve-session-watch.service
+    scope: user
+    state: restarted
+    daemon_reload: true
