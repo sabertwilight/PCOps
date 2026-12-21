@@ -31,7 +31,7 @@ ansible-playbook playbooks/app.yml -K --tags orca
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 安装开关 | `install_orca=true`、`install_orca_serve=true` | 位于 `inventory/group_vars/all.yml`；关闭后者可只装桌面端 |
-| Orca 版本 | `orca_version: "1.4.304"` | 位于 `roles/orca/defaults/main.yml`；已装版本不一致会重装，升级时需同步更新架构对应的 sha256 |
+| Orca 版本 | `orca_version: "1.4.312"` | 位于 `roles/orca/defaults/main.yml`；已装版本不一致会重装，升级时需同步更新架构对应的 sha256 |
 | 下载 | GitHub 直连 → `ghfast.top` → `gh-proxy.com` | 按 `amd64`/`arm64` 选择 deb 并校验 sha256；curl 挂全局 `proxy_env`，缓存于 `{{ cache_dir }}/orca` |
 | 监听 | `127.0.0.1:6768` | `orca_serve_bind` / `orca_serve_port`；只接受本机或 SSH 隧道连接 |
 | 终端内存上限 | `ORCA_TERMINAL_MEMORY_MAX=16G` | 每个终端使用独立 systemd user scope；terminal host 启动时读取 |

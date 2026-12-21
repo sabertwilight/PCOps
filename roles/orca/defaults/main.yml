@@ -1,13 +1,13 @@
 ---
 # orca role defaults
 
-orca_version: "1.4.304"
+orca_version: "1.4.312"
 
 # 官方 release 资产的 sha256，按架构区分（升级版本时同步更新）
 # https://api.github.com/repos/stablyai/orca/releases/tags/v<version> 中 assets[].digest
 orca_sha256_by_arch:
-  amd64: "6377bd8211d5932ce6a303843feb3ff024fbe0133484bfda45996b343fe9f2c2"
-  arm64: "afd42dd640cbb2458a968f29734659fadbf7c4d2b36807c9dc24041172f4c6cc"
+  amd64: "4447e45146e18a6ff3ac30e7176e50d45110623ccc9de370208929946fbb1e77"
+  arm64: "d7779df484194820f315d15f1758045855674d22aced7fd5278fe0c30136adaf"
 
 # GitHub 直连失败时依序回落的镜像前缀（"" = 直连优先）
 orca_github_release_base: "https://github.com/stablyai/orca/releases/download"
