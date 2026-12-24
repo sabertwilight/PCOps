@@ -35,7 +35,7 @@ ssh_tunnel_connections:
     mode: dynamic
     local_port: 11081
     systemd: true
-    autostart: true
+    autostart: false   # 按需启动：systemctl --user start ssh-tunnel-europa.service
     firefox_profile: true
     domains: []
     verify_targets:
