@@ -212,6 +212,19 @@
         pac_path: "{{ ssh_tunnel_pac_path }}"
         domains: "{{ ssh_tunnel_domains }}"
 
+    - name: "{{ item.id }} | Write Firefox one-click launcher script"
+      ansible.builtin.template:
+        src: firefox-launcher.sh.j2
+        dest: "{{ ssh_tunnel_config_dir }}/{{ item.id }}-firefox.sh"
+        mode: "0755"
+      vars:
+        profile_dir: "{{ ssh_tunnel_profile_dir }}"
+
+    - name: "{{ item.id }} | Validate Firefox launcher script syntax"
+      ansible.builtin.command:
+        cmd: /bin/sh -n {{ ssh_tunnel_config_dir }}/{{ item.id }}-firefox.sh
+      changed_when: false
+
     - name: "{{ item.id }} | Report Firefox profile"
       ansible.builtin.debug:
         msg:

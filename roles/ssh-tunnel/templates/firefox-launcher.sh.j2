@@ -1,0 +1,14 @@
+#!/bin/sh
+# Managed by roles/ssh-tunnel (id: {{ item.id }}). Do not edit by hand.
+# 一键启动：拉起隧道单元（幂等）→ 等本地监听口就绪（最长 10s）→ exec Firefox（独立 profile）。
+# "$@" 承接 desktop %u：裸启动为空，带 URL 启动时仍是单个参数；隧道起不来时超时照常启动（页面报代理错误）。
+UNIT=ssh-tunnel-{{ item.id }}.service
+PORT={{ item.local_port | int }}
+systemctl --user start "$UNIT" >/dev/null 2>&1
+i=0
+while [ "$i" -lt 20 ]; do
+    ss -tln 2>/dev/null | grep -q ":$PORT " && break
+    sleep 0.5
+    i=$((i + 1))
+done
+exec {{ ssh_tunnel_firefox_bin }} --new-instance --profile {{ profile_dir }} "$@"

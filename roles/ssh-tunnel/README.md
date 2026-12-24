@@ -77,7 +77,7 @@ flowchart LR
 | `auth_pass_file` | 否 | 已有密码文件路径（支持 `~/`，需可读）；与 `auth_password` 二选一 |
 | `auth_password` | 否 | 通过 `-e @my-config.yml` 提供；role 写入 `~/.config/ssh-tunnel/<id>.auth-pass`（`0600`、`no_log`） |
 | `firefox_profile` | 否（默认 `false`） | 仅 `dynamic`：生成独立 Firefox profile |
-| `desktop_entry` | 否（默认 `true`） | 仅 `firefox_profile`：生成桌面启动项 `ssh-tunnel-firefox-<id>.desktop` |
+| `desktop_entry` | 否（默认 `true`） | 仅 `firefox_profile`：生成桌面启动项 `ssh-tunnel-firefox-<id>.desktop`；一键化逻辑在 `~/.config/ssh-tunnel/<id>-firefox.sh`（desktop Exec 引号规则不容纳 shell 语法，不能内联）——先 `systemctl --user start` 隧道单元（幂等），等监听口就绪（最长 10s）再启动 Firefox |
 | `domains` | 否（`[]`） | 空=全量 SOCKS5；非空=PAC 白名单（支持 `*.suffix`） |
 | `identity_file` | 否 | 专用私钥（自动附加 `-o IdentitiesOnly=yes`） |
 | `ssh_options` | 否（`[]`） | 额外 `-o` 选项 |

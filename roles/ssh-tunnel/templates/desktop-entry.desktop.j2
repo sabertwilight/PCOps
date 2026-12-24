@@ -3,7 +3,9 @@ Type=Application
 Name=Firefox · 内网 {{ item.id }}
 Name[en]=Firefox · intranet {{ item.id }}
 Comment=SOCKS5 127.0.0.1:{{ item.local_port }} via {{ item.ssh_host }}
-Exec={{ ssh_tunnel_firefox_bin }} --new-instance --profile {{ profile_dir }} %u
+# 一键行为由 {{ ssh_tunnel_config_dir }}/{{ item.id }}-firefox.sh 完成（desktop Exec 引号规则不容纳 shell 语法，
+# 内联脚本会被 desktop-file-validate 拒绝）：拉起隧道单元（幂等）→ 等监听口就绪（最长 10s）→ exec Firefox
+Exec={{ ssh_tunnel_config_dir }}/{{ item.id }}-firefox.sh %u
 Icon={{ icon }}
 Terminal=false
 Categories=Network;WebBrowser;
