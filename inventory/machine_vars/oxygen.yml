@@ -13,6 +13,7 @@ install_orca: true
 install_orca_serve: true
 
 # SSH 隧道：rpi5 内网 SOCKS5（127.0.0.1:11080，经 SakuraFrp RPI5_SSH）
+#           europa 内网 SOCKS5（127.0.0.1:11081，经 SakuraFrp Europa_SSH frp-fan.com:19097）
 install_ssh_tunnel: true
 ssh_tunnel_connections:
   - id: rpi5
@@ -26,4 +27,16 @@ ssh_tunnel_connections:
     auth_url: "https://frp-mix.com:27143/"
     auth_pass_file: "~/.config/sakurafrp/rpi5-ssh-auth-pass"
     verify_targets:
-      - "https://cube.ops-wxdc.vsat.cloud/"
+      - "http://192.168.10.1/"   # cube.ops-wxdc.vsat.cloud 域名已失效（2026-12-24 确认无解析）
+  # Europa（办公室 10.0.0.x 内网出口）：SOCKS5 经 Europa_SSH
+  # （该隧道未启用访问认证：2026-12-24 实测 GET frp-fan.com:19097 返回 501，无认证页，无需密码文件）
+  - id: europa
+    ssh_host: Europa
+    mode: dynamic
+    local_port: 11081
+    systemd: true
+    autostart: true
+    firefox_profile: true
+    domains: []
+    verify_targets:
+      - "http://10.0.0.1/"
