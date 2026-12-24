@@ -36,4 +36,4 @@ ssh_tunnel_connections:
     auth_url: "https://frp-mix.com:27143/"
     auth_pass_file: "~/.config/sakurafrp/rpi5-ssh-auth-pass"
     verify_targets:
-      - "https://cube.ops-wxdc.vsat.cloud/"
+      - "http://192.168.10.1/"   # cube.ops-wxdc.vsat.cloud 域名已失效（2026-12-24 确认无解析）
